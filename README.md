@@ -53,31 +53,34 @@ Fifteen looks, or make your own with a picture and colours.
 
 ## Install
 
-**[Download Skylight-Android-0.1.0.apk](https://github.com/COPPSARY/skylight-andriod/releases/download/v0.1.0-beta/Skylight-Android-0.1.0.apk)** · [All releases](https://github.com/COPPSARY/skylight-andriod/releases)
+<div align="center">
 
-**You need** Android 5.0 or later on a 64-bit ARM device, which most phones and tablets
-are. For others, [build the APK](#build-from-source) yourself.
+<a href="https://github.com/COPPSARY/skylight-andriod/releases/download/v0.1.0-beta/Skylight-Android-0.1.0.apk"><img src="docs/images/download.svg" width="300" alt="Download the APK, version 0.1.0 beta"></a>
 
-> [!NOTE]
-> Version 0.1.0 is an early beta: things may still change or break.
+Android 5.0 or later · 64-bit ARM, like most phones and tablets · [All releases](https://github.com/COPPSARY/skylight-andriod/releases)
 
-1. Download the APK on the device and open it. Or download it on a computer and use a
-   cable, with USB debugging on:
+</div>
 
-   ```sh
-   adb install -r Skylight-Android-0.1.0.apk
-   ```
+1. **Download** the APK on your phone or tablet, and open it.
+2. **Allow** the install when Android asks. This is only once.
+3. **Open** Skylight Android. It guides you through these permissions:
 
-2. Android asks once whether it may install apps from there. Allow it.
-3. Open **Skylight Android**. It leads you through three permissions:
-
-| Permission | What it is for | Needed |
+| Permission | What you get | Needed? |
 | --- | --- | :---: |
-| Show over other apps | The island itself | Yes |
-| Accessibility service | Sits at the very top, and hides over apps | No |
-| Read notifications | Music, calls and messages | No |
+| **Show over other apps** | The island on your screen | Yes |
+| **Accessibility service** | The island at the very top, hidden while you use an app | Optional |
+| **Read notifications** | Music, calls and messages in the island | Optional |
 
-You can change them later on the start page of the app.
+You can change these at any time on the start page of the app.
+
+### If something gets in the way
+
+<details>
+<summary><b>Play Protect warns about the app</b></summary>
+
+The app is not from the Play Store, so Android does not know it. Tap **More details**,
+then **Install anyway**.
+</details>
 
 <details>
 <summary><b>Android says "Restricted setting"</b></summary>
@@ -87,7 +90,14 @@ at the top right, and choose **Allow restricted settings**. Then try again.
 </details>
 
 <details>
-<summary><b>The phone has an island of its own</b></summary>
+<summary><b>Messages show twice</b></summary>
+
+The second one is Android's own pop-up, which no app can remove. Tap
+**Messages show twice?** on the start page and turn off the pop-up of your chat app.
+</details>
+
+<details>
+<summary><b>The phone already has an island</b></summary>
 
 On phones that may have one, such as Now Bar on Samsung or HyperIsland on Xiaomi, the
 app first asks which one to use. It cannot turn the other one off, but leads you to
@@ -95,13 +105,18 @@ the settings of the phone.
 </details>
 
 <details>
-<summary><b>Messages show twice</b></summary>
+<summary><b>Install from a computer, or on another kind of device</b></summary>
 
-The second one is Android's own pop-up, which no app can remove. Tap
-**Messages show twice?** on the start page and turn off the pop-up of your chat app.
+With a cable and USB debugging on:
+
+```sh
+adb install -r Skylight-Android-0.1.0.apk
+```
+
+For 32-bit and Intel devices, [build the APK](#build-from-source) yourself.
 </details>
 
-More help is in the [guide](docs/guide.md#if-something-is-wrong).
+The [guide](docs/guide.md#if-something-is-wrong) has more help.
 
 ## Use it
 
