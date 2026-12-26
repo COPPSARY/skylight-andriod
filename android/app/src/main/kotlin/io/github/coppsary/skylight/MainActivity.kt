@@ -80,12 +80,12 @@ class MainActivity : Sheet() {
                 if (Build.VERSION.SDK_INT >= 30) "Find Skylight Android in the list, and turn it on." else "Turn on the switch on the next page.",
                 "Allow", true, { IslandService.allowed(this) }, { open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true) }) else null,
             Step("top", Scene.TOP, if (Compat.plainOver) "Hide it while you use an app" else "Put it at the very top, and hide it over apps",
-                "The island makes way when you open an app, and comes back on the home screen. Messages and calls still pop up. " +
-                    "Android will ask to give it \u201cfull control\u201d, as it does for every app that asks for this. Skylight only hears which app you open, and cannot read the screen.",
-                "Open Installed apps or Downloaded apps, tap Skylight over the camera, and turn it on.",
+                "The island makes way when you open an app, and comes back on the home screen. Messages still pop up. " +
+                    "Android warns about \u201cfull control\u201d and reading the screen, in the same words for every app. Skylight has not asked for the screen: it only hears which app you open. Without this, the island stays over your apps.",
+                "Open Installed apps or Downloaded apps, tap Skylight Android, and turn it on.",
                 "Turn on", small, { OverCamera.allowed(this) }, ::askTop, true),
             Step("news", Scene.NEWS, "Music, calls and messages",
-                "Shows what is playing, who is calling, and messages from your chat apps. Your messages stay on this device. Synced lyrics send the title and artist to a lyrics service; you can turn that off in Settings.",
+                "Shows what is playing, who you are talking to, and messages from your chat apps. Your messages stay on this device. Synced lyrics send the title and artist to a lyrics service; you can turn that off in Settings.",
                 "Turn on Skylight Android on the next page.",
                 "Turn on", false, { Listener.allowed(this) }, ::askNews, true),
         )
@@ -216,7 +216,7 @@ class MainActivity : Sheet() {
         val may = IslandService.allowed(this)
         put(text("Skylight Android", 32f, INK, 700), 72)
         put(text(when {
-            on -> "The island is on. Tap it to open it, swipe it up to put it away, and hold it for quick settings."
+            on -> "The island is on. Tap it to open it, swipe sideways for the next card, swipe up to put it away, and hold it for quick settings."
             may -> "The island is off."
             small -> "Turn on \u201cSit at the top, and hide over apps\u201d below and the island can start."
             else -> "Allow the first one below and the island can start."
@@ -280,7 +280,8 @@ class MainActivity : Sheet() {
         put(text("Go to the home screen and try it.", 16f, SOFT), 6)
         val moves = listOf(
             "Tap" to "Opens it.", "Swipe sideways" to "Goes to the next card, such as music, the calendar or the timer.",
-            "Swipe up" to "Puts it away. Tap the top edge to get it back.", "Hold" to "Quick settings.",
+            "Swipe up" to "Closes the card. Once more puts the island away. Tap the top edge to get it back.", "Hold" to "Quick settings, and all other settings.",
+            "Swipe down" to "Your notifications, as usual.",
         )
         for ((what, does) in moves) put(card(what, does), 10)
         put(button("Try it", BLUE, Color.WHITE) {

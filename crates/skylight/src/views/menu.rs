@@ -12,7 +12,7 @@ use windows::core::Result;
 
 const PAD: f32 = 22.0;
 const HEAD: f32 = 50.0;
-const ROW: f32 = 42.0;
+const ROW: f32 = if cfg!(target_os = "android") { 48.0 } else { 42.0 };
 const FOOT: f32 = 14.0;
 /// More rows than this scroll.
 /// Room for the first page with an update on top of it.

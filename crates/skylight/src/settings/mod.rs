@@ -96,7 +96,7 @@ fn height((wide, tall): (f32, f32)) -> u32 {
     (tall / scale).clamp(SIZE.1, 1200.0) as u32
 }
 const SIDE: f32 = 196.0;
-const TAB: f32 = if cfg!(target_os = "android") { 38.0 } else { 44.0 };
+const TAB: f32 = if cfg!(target_os = "android") { 48.0 } else { 44.0 };
 const SIDE_Y: f32 = 108.0;
 /// The field to search in, above the sections.
 const FIND: Area = (10.0, 60.0, SIDE - 20.0, 34.0);

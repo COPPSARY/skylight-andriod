@@ -279,6 +279,9 @@ pub struct App {
     battery: Option<(u8, bool)>,
     /// Line between the two sides of a card, and how long it was drawn.
     seam: Layer,
+    /// Says that there are more cards, and which one this is.
+    dots: Layer,
+    dotted: Option<(usize, usize)>,
     ruled: f32,
     geared: bool,
     /// The pointer is on it.
@@ -602,6 +605,8 @@ impl App {
         bubble.pinned.Children()?.InsertAtTop(&gear.visual)?;
         let seam = ui.layer((1.0, 1.0), |_| Ok(()))?;
         main.content.Children()?.InsertAtTop(&seam.visual)?;
+        let dots = ui.layer(DOTS, |_| Ok(()))?;
+        main.content.Children()?.InsertAtTop(&dots.visual)?;
         let extras = Extras::new(&ui, &main)?;
         let extras_right = Extras::new(&ui, &main)?;
         Ok(Self {
@@ -672,6 +677,8 @@ impl App {
             taken: vec![],
             gear,
             seam,
+            dots,
+            dotted: None,
             ruled: 0.0,
             geared: false,
             lit: false,
@@ -1083,6 +1090,21 @@ impl App {
             }
         }
         self.seam.show(&self.ui, halves)?;
+        let dotted = self.state.place().filter(|_| cfg!(target_os = "android"));
+        if let Some((at, many)) = dotted {
+            self.dots.visual.SetOffset(self.ui.v3((left(DOTS.0), size.1 - below - DOTS.1 - 1.0)))?;
+            if self.dotted != dotted {
+                self.dots.redraw(&self.ui, |c| {
+                    let start = (DOTS.0 - (many - 1) as f32 * 9.0) / 2.0;
+                    (0..many).try_for_each(|i| {
+                        c.disc((start + i as f32 * 9.0, DOTS.1 / 2.0), 2.5, &c.white(if i == at { 1.0 } else { 0.42 })?);
+                        Ok(())
+                    })
+                })?;
+            }
+        }
+        self.dotted = dotted;
+        self.dots.show(&self.ui, dotted.is_some())?;
 
         let open = matches!(view, View::Expanded(_));
         let telling = matches!(view, View::Step { .. });

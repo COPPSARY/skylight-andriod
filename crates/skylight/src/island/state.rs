@@ -247,13 +247,9 @@ impl State {
         copy.view() != self.view()
     }
 
-    /// Moves to the next live activity, keeping the current form.
-    pub fn swipe(&mut self, forward: bool) {
-        if self.wide && self.expanded.is_none() {
-            // The bar already shows everything.
-            return;
-        }
-        let Some(now) = self.expanded.or(self.main()) else { return };
+    /// What swiping leads through, and which of them shows now.
+    fn stops(&self) -> Option<(Vec<Kind>, usize)> {
+        let now = self.expanded.or(self.main())?;
         // An open island can also reach activities that are only ready.
         let mut all: Vec<Kind> = self.shown(&self.live).collect();
         if self.expanded.is_some() {
@@ -270,7 +266,25 @@ impl State {
             };
             all.retain(|k| Some(*k) != twin);
         }
-        let Some(at) = all.iter().position(|k| *k == now) else { return };
+        let at = all.iter().position(|k| *k == now)?;
+        Some((all, at))
+    }
+
+    /// Which card is open, and of how many. Nothing if there is only one.
+    pub fn place(&self) -> Option<(usize, usize)> {
+        if !self.wanted() || self.expanded == Some(Kind::Menu) {
+            return None;
+        }
+        self.stops().map(|(all, at)| (at, all.len())).filter(|(_, n)| *n > 1)
+    }
+
+    /// Moves to the next live activity, keeping the current form.
+    pub fn swipe(&mut self, forward: bool) {
+        if self.wide && self.expanded.is_none() {
+            // The bar already shows everything.
+            return;
+        }
+        let Some((all, at)) = self.stops() else { return };
         let n = all.len();
         let next = all[(at + if forward { 1 } else { n - 1 }) % n];
         if self.live.contains(&next) {

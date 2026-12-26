@@ -223,8 +223,10 @@ class IslandService : Service() {
             hole = cut.boundingRects.firstOrNull { it.top < size.y / 4 && it.left < size.x / 2 && it.right > size.x / 2 } ?: hole
         }
         turned = display.rotation != Surface.ROTATION_0
+        // As large as the text is elsewhere. A phone has no room for more than fits.
+        val words = resources.configuration.fontScale.coerceIn(1f, 1.5f)
         val narrow = Fit.narrowest(this, display)
-        Native.display(size.x, size.y, metrics.density, status, hole.width(), hole.centerY(), hole.bottom, over, display.refreshRate, narrow, fit.size / 100f)
+        Native.display(size.x, size.y, metrics.density, status, hole.width(), hole.centerY(), hole.bottom, over, display.refreshRate, narrow, fit.size / 100f * words)
         view?.move()
     }
 
