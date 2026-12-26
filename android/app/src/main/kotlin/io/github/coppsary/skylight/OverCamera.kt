@@ -70,6 +70,9 @@ class OverCamera : AccessibilityService() {
         tellOver()
     }
 
+    /** The island lies where one pulls it down, so it passes that on. */
+    fun shade() = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+
     /** Tells the island whether an app is open, once that is known. */
     fun tellOver() {
         over?.let { Host.tell("over", if (it) "yes" else "no") }

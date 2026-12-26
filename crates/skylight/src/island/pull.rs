@@ -4,6 +4,7 @@
 //! rubber band. A quick flick switches sooner than a slow push. Distances are
 //! in DIPs and positive for the next activity, and for up.
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// How far a slow push has to go, and a very quick one.
@@ -12,8 +13,11 @@ const QUICK: f32 = 34.0;
 /// Speed of a very quick one, in DIPs a second.
 const FAST: f32 = 1800.0;
 /// Letting go counts from here, or from any distance at this speed.
-const DROP: f32 = 56.0;
-const FLICK: f32 = 520.0;
+const DROP: f32 = if cfg!(target_os = "android") { 36.0 } else { 56.0 };
+const FLICK: f32 = if cfg!(target_os = "android") { 280.0 } else { 520.0 };
+/// Its speed is that over this long. One picture alone may tell anything, as a
+/// finger that lifts seems to stop, or to jump back a little.
+const LATELY: Duration = Duration::from_millis(80);
 /// The same for up. On a phone the island is at the edge of the glass, so there
 /// is little way to go.
 const LIFT: f32 = if cfg!(target_os = "android") { 18.0 } else { DROP };
@@ -69,6 +73,8 @@ pub struct Pull {
     by: (f32, f32),
     speed: (f32, f32),
     last: Option<Instant>,
+    /// Where a drag was lately, and when.
+    trail: VecDeque<(Instant, (f32, f32))>,
     /// Direction this gesture settled on.
     sideways: Option<bool>,
     coast: Option<Coast>,
@@ -179,11 +185,17 @@ impl Pull {
             }
             self.sideways = Some(by.0.abs() >= by.1.abs());
         }
-        let gap = self.last.map_or(0.016, |t| now.duration_since(t).as_secs_f32()).clamp(0.004, 0.1);
         let to = if self.sideways == Some(true) { (by.0, 0.0) } else { (0.0, by.1) };
-        for (speed, change) in [(&mut self.speed.0, to.0 - self.by.0), (&mut self.speed.1, to.1 - self.by.1)] {
-            *speed = *speed * 0.5 + change / gap * 0.5;
+        if self.trail.is_empty() {
+            self.trail.push_back((now.checked_sub(Duration::from_millis(16)).unwrap_or(now), self.by));
         }
+        while self.trail.len() > 1 && now.duration_since(self.trail[1].0) >= LATELY {
+            self.trail.pop_front();
+        }
+        let (at, was) = self.trail[0];
+        let gap = now.duration_since(at).as_secs_f32().max(0.016);
+        self.speed = ((to.0 - was.0) / gap, (to.1 - was.1) / gap);
+        self.trail.push_back((now, to));
         self.by = to;
         self.last = Some(now);
     }
@@ -353,5 +365,22 @@ mod tests {
         p.drag((0.0, 8.0), at(800));
         p.drag((0.0, 26.0), at(810));
         assert_eq!(p.drop(at(815)), Some(Step::Up));
+    }
+
+    #[test]
+    fn a_short_flick_counts_although_the_finger_stops_as_it_lifts() {
+        let now = Instant::now();
+        let at = |i: u64| now + Duration::from_millis(12 * i);
+        let mut p = Pull::default();
+        for (i, x) in [10.0, 20.0, 31.0, 40.0, 40.0].into_iter().enumerate() {
+            p.drag((x, 0.0), at(i as u64));
+        }
+        assert_eq!(p.drop(at(5)), Some(Step::Next));
+        // Pulled back before it is let go, it was not meant.
+        let mut p = Pull::default();
+        for (i, x) in [20.0, 60.0, 80.0, 60.0, 30.0, 14.0].into_iter().enumerate() {
+            p.drag((x, 0.0), at(i as u64 * 2));
+        }
+        assert_eq!(p.drop(at(11)), None);
     }
 }

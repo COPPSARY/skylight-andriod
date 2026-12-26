@@ -66,7 +66,8 @@ const SPARE: f32 = 40.0;
 /// Pause before opening, so passing over does not count.
 const OPEN: Duration = Duration::from_millis(110);
 /// Pause before closing, so slipping off the edge does not count.
-const CLOSE: Duration = Duration::from_millis(300);
+/// A finger that touches something else has left for certain.
+const CLOSE: Duration = Duration::from_millis(if cfg!(target_os = "android") { 40 } else { 300 });
 /// Paused music leaves the island after this long.
 const REST: Duration = Duration::from_secs(90);
 /// How long a shortcut keeps the island open.

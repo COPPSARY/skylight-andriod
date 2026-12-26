@@ -573,6 +573,9 @@ enum Way {
     Held,
     /// Moves the list below it up and down.
     Slide,
+    /// On the edge while nothing of the island shows. A tap calls it back, and
+    /// pulling down is for what Android has there.
+    Edge,
     /// Did all it was going to.
     Done,
 }
@@ -656,7 +659,13 @@ impl Loop {
             }
             Input::Screen(on) => {
                 ASLEEP.store(!on, Relaxed);
-                with(App::sight)
+                with(|a| {
+                    // Nobody finds a card open on the lock screen.
+                    if !on && a.is_open() {
+                        a.elsewhere()?;
+                    }
+                    a.sight()
+                })
             }
             Input::Closed => {
                 (self.writing, self.glide) = (false, None);
@@ -688,10 +697,14 @@ impl Loop {
         let now = Instant::now();
         match what {
             DOWN => {
+                // The cards are only for whoever can unlock the screen.
+                let locked = ask("locked", "") == "yes";
                 let done = with(|a| {
-                    if a.hidden() {
-                        a.call_back()?;
+                    if locked {
                         return Ok(Way::Done);
+                    }
+                    if a.hidden() {
+                        return Ok(Way::Edge);
                     }
                     let (x, y) = a.at(at);
                     a.moved(x, y)?;
@@ -714,8 +727,20 @@ impl Loop {
                 let f = self.finger.as_mut().filter(|f| !f.settings)?;
                 with(|a| {
                     let s = a.ui.scale;
+                    let by = ((at.0 - f.from.0) / s, (at.1 - f.from.1) / s);
+                    // A closed island is part of the edge as well.
+                    let edge = f.way == Way::Edge || (f.way == Way::Open && !a.is_open());
+                    if edge && by.1 > SLOP && by.1 > by.0.abs() {
+                        let known = ask("shade", "") == "yes";
+                        if known || f.way == Way::Edge {
+                            if !known {
+                                a.call_back()?;
+                            }
+                            f.way = Way::Done;
+                            return Ok(());
+                        }
+                    }
                     if f.way == Way::Open {
-                        let by = ((at.0 - f.from.0) / s, (at.1 - f.from.1) / s);
                         if by.0.hypot(by.1) < SLOP {
                             return Ok(());
                         }
@@ -745,12 +770,19 @@ impl Loop {
             }
             UP | CANCEL => {
                 // The last bit of the way counts too, which is most of a quick flick.
-                if what == UP {
+                // Android may take away a finger that is pulled down before it says
+                // that it moved, and then the notifications are what was wanted.
+                let early = matches!(&self.finger, Some(f) if !f.settings && matches!(f.way, Way::Edge | Way::Open));
+                if what == UP || early {
                     if let Some(Err(e)) = self.island(MOVE, at) {
                         return Some(Err(e));
                     }
                 }
                 let f = self.finger.take().filter(|f| !f.settings)?;
+                if f.way == Way::Edge {
+                    POINTER.set(None);
+                    return if what == UP { with(App::call_back) } else { None };
+                }
                 with(|a| {
                     let (x, y) = a.at(at);
                     match f.way {
