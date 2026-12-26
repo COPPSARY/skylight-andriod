@@ -11,6 +11,7 @@ use std::{fmt, fs};
 #[cfg_attr(windows, path = "../windows/sources/update.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/update.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/update.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/update.rs")]
 mod sys;
 pub use sys::installed;
 use sys::{folder, run, sum, SETUP};
@@ -251,6 +252,8 @@ mod tests {
         }
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn checksums_are_those_of_sha256sum() {
         let file = std::env::temp_dir().join(format!("skylight-test-sum-{}", std::process::id()));

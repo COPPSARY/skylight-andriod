@@ -40,7 +40,7 @@ const PATIENCE: u32 = 3;
 /// Longest command that fits in the settings, where the user agrees to it.
 pub(super) const SHOWN: f32 = 60.0;
 /// What this system is called in a manifest.
-pub(super) const SYSTEM: &str = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" };
+pub(super) const SYSTEM: &str = if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else if cfg!(target_os = "android") { "android" } else { "linux" };
 pub const LINES: usize = 2;
 pub const ACTIONS: usize = 3;
 
@@ -841,6 +841,8 @@ mod tests {
         manifest("my-plugin", Path::new("x"), text.as_bytes())
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn a_manifest_names_a_command_for_this_system() {
         let (name, plugin) = read(r#"{"name": "Mine", "command": ["python", "main.py"]}"#);

@@ -138,7 +138,7 @@ impl Memory {
         }
         if self.apps.is_empty() {
             let area = (LIST_X, 0.0, self.wide_card - PAD - LIST_X, TALL);
-            c.text.draw(c.dc, tr("Looking at your apps\u{2026}"), style(13.5, 500.0, Align::Left), area, &c.white(0.45)?)?;
+            c.text.draw(c.dc, if cfg!(target_os = "android") { tr("Android tells only the total") } else { tr("Looking at your apps\u{2026}") }, style(13.5, 500.0, Align::Left), area, &c.white(0.45)?)?;
         }
         Ok(())
     }

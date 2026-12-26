@@ -277,8 +277,8 @@ impl Default for Config {
         Self { theme: Theme::default(), active_custom: None, notch: false, notch_split: false, split_long: false, settings_black: 100, fullscreen: false,
             // A Mac keeps the island below the camera or the menu bar, where an
             // app window is nearly always under it.
-            hide: if cfg!(target_os = "macos") { Hide::Off } else { Hide::Apps }, edge: true, alerts: true, motion: Motion::Windows, stretchy: true, single: true, power: true, devices: true, low: 20, memory: Memory::Open, pet: None, pet_names: vec![], visits: true, visit_minutes: 45, visit_done: false, visit_notice: false,
-            hide_when_idle: false, wide: true, lyrics: true, lyrics_beside: false, replies: true, steps: true, step_files: true, private: false, updates: true, calls: true, numbers: true, offered: false, hooked: true, logged: true, agent: true, commands: false, usage: true, startup: true, focus: 25, rest: 5, quiet_break: false, focus_card: true, todo_card: false, calendar_card: true, clip_card: false, clip_save: false, plugin_news: true, plugin_auto: false, bar_icon: String::new(), bar_ai: true, bar_date: false, bar_clock: false, bar_battery: false, bar_tasks: false, shortcuts: true,
+            hide: if cfg!(any(target_os = "macos", target_os = "android")) { Hide::Off } else { Hide::Apps }, edge: true, alerts: true, motion: Motion::Windows, stretchy: true, single: true, power: true, devices: true, low: 20, memory: Memory::Open, pet: None, pet_names: vec![], visits: true, visit_minutes: 45, visit_done: false, visit_notice: false,
+            hide_when_idle: false, wide: true, lyrics: true, lyrics_beside: false, replies: true, steps: true, step_files: true, private: false, updates: cfg!(not(target_os = "android")), calls: true, numbers: true, offered: false, hooked: true, logged: true, agent: true, commands: false, usage: true, startup: true, focus: 25, rest: 5, quiet_break: false, focus_card: true, todo_card: false, calendar_card: true, clip_card: false, clip_save: false, plugin_news: true, plugin_auto: false, bar_icon: String::new(), bar_ai: true, bar_date: false, bar_clock: false, bar_battery: false, bar_tasks: false, shortcuts: true,
             keys: ["Ctrl+Alt+I", "Ctrl+Alt+M", "Ctrl+Alt+P", "Ctrl+Alt+H"].map(Into::into), lang: Lang::default(), font: None, favourite: None, notify: vec![], looks: vec![], discord_app: String::new(),
             github: false, github_checks: true, github_review_requests: true, github_reviews: true, github_merges: true }
     }
@@ -336,7 +336,7 @@ impl Config {
         let base = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default());
         #[cfg(target_os = "macos")]
         let base = crate::boot::folder();
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         let base = crate::boot::folder("XDG_CONFIG_HOME", ".config");
         base.join("Skylight").join("settings.txt")
     }
@@ -719,7 +719,7 @@ impl Config {
              custom_picture_shown = {}\n\
              # Hang from the edge of the screen like a notch.\n\
              notch = {}\n\
-             # On a Mac with a camera notch: a part of the bar on each side of it.\n\
+             # Around a camera at the top of the screen: a part of the bar on each side of it.\n\
              notch_split = {}\n\
              split_long = {}\n\
              # The glass of the settings window, from 0 for clear to 100 for black.\n\

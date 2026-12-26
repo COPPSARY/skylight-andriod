@@ -9,7 +9,10 @@ use std::sync::{Arc, Condvar, Mutex};
 #[cfg_attr(windows, path = "../windows/sources/notices.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/notices.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/notices.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/notices.rs")]
 mod sys;
+#[cfg(target_os = "android")]
+pub use sys::{seen, told};
 #[cfg(windows)]
 #[path = "../windows/sources/toast.rs"]
 mod toast;

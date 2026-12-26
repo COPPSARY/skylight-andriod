@@ -382,7 +382,7 @@ fn system_locale() -> Option<String> {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn system_locale() -> Option<String> {
     for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(v) = std::env::var(name) {
@@ -401,7 +401,7 @@ pub fn known(s: &str) -> bool {
 }
 
 /// All Khmer words with their English ones (used by `linux/render/text.rs` tests).
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
 pub fn khmer_words() -> &'static [(&'static str, &'static str)] {
     LANGUAGES.iter().find(|l| l.code == "km").map_or(&[], |l| l.strings)
 }
@@ -1070,6 +1070,8 @@ mod tests {
         assert!(!plain.contains("Skip module"));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn translation_coverage_report() {
         let (plain, ctx) = collect_call_sites();

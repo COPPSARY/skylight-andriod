@@ -13,7 +13,7 @@ type Point = (f32, f32);
 type Ink = (f32, f32, f32);
 
 /// The string: its size, how many bows it hangs in, and how deep they are.
-const STRING: Point = (404.0, 26.0);
+const STRING: Point = (if cfg!(target_os = "android") { 336.0 } else { 404.0 }, 26.0);
 const BOWS: usize = 5;
 const SAG: f32 = 8.0;
 /// Lights on each bow.

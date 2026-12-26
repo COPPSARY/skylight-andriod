@@ -7,6 +7,7 @@ use std::sync::Arc;
 #[cfg_attr(windows, path = "../windows/sources/apps.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/apps.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/apps.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/apps.rs")]
 mod sys;
 pub use sys::exe;
 #[cfg(windows)]
@@ -89,6 +90,8 @@ fn plain(id: &str) -> String {
 mod tests {
     use super::*;
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn a_running_app_is_named_as_the_list_names_it() {
         let (me, all) = (std::process::id(), crate::sources::calls::running());

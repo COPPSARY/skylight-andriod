@@ -8,6 +8,7 @@ pub mod apps;
 #[cfg_attr(windows, path = "../windows/sources/behind.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/behind.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/behind.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/behind.rs")]
 pub mod behind;
 pub mod bluetooth;
 pub mod calls;
@@ -22,6 +23,7 @@ pub mod memory;
 #[cfg_attr(windows, path = "../windows/sources/mixer.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/mixer.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/mixer.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/mixer.rs")]
 pub mod mixer;
 pub mod notices;
 pub mod picture;
@@ -35,6 +37,7 @@ pub mod voice;
 #[cfg_attr(windows, path = "../windows/sources/volume.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/volume.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/volume.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/volume.rs")]
 pub mod volume;
 pub mod web;
 
@@ -86,6 +89,9 @@ pub enum Event {
     /// Connecting to the voice chat app ended, with what went wrong.
     Linked(Option<voice::Trouble>),
     Notice(Box<notices::Notice>),
+    /// An app for messages wrote for the first time. Such apps are on from then.
+    #[cfg(target_os = "android")]
+    Chat(String),
     /// Something was copied.
     Clip(Box<clips::Clip>),
     /// What was saved because it is pinned, or None if it could not be read.
@@ -130,11 +136,11 @@ pub enum Event {
     /// GitHub pull request alerts or status updates from the background worker.
     GitHub { generation: u64, news: github::News },
     /// What Windows sends to a window arrives this way.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     Desktop(Desktop),
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub enum Desktop {
     /// A keyboard shortcut, passed on by another start of the program.
     Key(usize),

@@ -26,7 +26,11 @@ fn languages() {
     use std::path::PathBuf;
 
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let dir = manifest.join("lang");
+    let mut dir = manifest.join("lang");
+    // The library for Android is built from a folder of its own.
+    if !dir.is_dir() {
+        dir = manifest.join("../crates/skylight/lang");
+    }
     println!("cargo:rerun-if-changed={}", dir.display());
 
     let mut files = Vec::new();

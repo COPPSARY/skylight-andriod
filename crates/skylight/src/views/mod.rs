@@ -7,6 +7,7 @@ pub mod call;
 #[cfg_attr(windows, path = "../windows/views/clock.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/views/clock.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/views/clock.rs")]
+#[cfg_attr(target_os = "android", path = "../android/views/clock.rs")]
 mod clock;
 mod command;
 pub mod clips;
@@ -66,7 +67,8 @@ pub struct Camera {
 /// Height of the resting pill.
 pub const PILL: f32 = 36.67;
 /// Usual width of an open card. One opened from a longer bar is as wide as it.
-pub const EXPANDED_WIDTH: f32 = 460.0;
+/// A phone held upright has less room.
+pub const EXPANDED_WIDTH: f32 = if cfg!(target_os = "android") { 384.0 } else { 460.0 };
 /// Width of the open card with the lyrics beside the player, half for each.
 pub const SONG_WIDTH: f32 = 700.0;
 
@@ -134,6 +136,12 @@ pub trait Activity {
     /// for what is in it. Elsewhere it pulls the island.
     fn scrolls_at(&self, _: f32, _: f32) -> bool {
         true
+    }
+    /// Whether a slider is at this place. A finger that starts there moves it, and
+    /// elsewhere goes to the next card.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    fn slides_at(&self, _: f32, _: f32) -> bool {
+        false
     }
     /// Draws everything again, after the words, the font or the ink changed.
     fn repaint(&mut self, ui: &Ui) -> Result<()>;

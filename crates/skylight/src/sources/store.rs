@@ -547,11 +547,15 @@ pub fn remove(id: &str) -> io::Result<()> {
     save(&kept_file(), &kept)
 }
 
+/// The desktop Skylight whose plugins it takes. This app counts its own
+/// versions, and says here which one it has the plugins of.
+const MADE_FOR: &str = "0.8.10";
+
 /// Whether it works here, or why not.
 fn fits(e: &Entry) -> Result<(), String> {
     if e.command.is_none() {
         Err(tr("Not made for this system").into())
-    } else if numbers(env!("CARGO_PKG_VERSION")).is_none_or(|here| here < e.since) {
+    } else if numbers(MADE_FOR).is_none_or(|here| here < e.since) {
         Err(tr("Needs a newer Skylight").into())
     } else {
         Ok(())
@@ -749,6 +753,8 @@ mod tests {
         assert!(good_id("skylight-control") && good_id("7"));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn a_broken_entry_does_not_spoil_the_list() {
         let good = made("1.0", &files("1.0", "1"));
@@ -770,6 +776,8 @@ mod tests {
         }
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn only_the_right_files_are_installed() {
         let dir = Place::new("right");
@@ -791,6 +799,8 @@ mod tests {
         assert!(!whole(&dir.0.join("mine"), &got));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn one_added_by_hand_stays() {
         let dir = Place::new("hand");
@@ -808,6 +818,8 @@ mod tests {
         assert_eq!(dir.read("mine/clicks.txt").as_deref(), Some("3"));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn an_update_keeps_what_the_plugin_wrote() {
         let dir = Place::new("update");
@@ -835,6 +847,8 @@ mod tests {
         assert_eq!((dir.read("mine/main.py"), dir.read("mine/clicks.txt").as_deref()), (None, Some("3")));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn it_updates_by_itself_only_when_nothing_was_agreed_to_anew() {
         let dir = Place::new("quiet");

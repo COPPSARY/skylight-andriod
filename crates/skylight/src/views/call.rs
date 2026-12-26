@@ -140,7 +140,8 @@ impl Call {
             self.mic = Mic::of(&self.data.path);
         }
         self.draw(ui)?;
-        Ok(self.data.pids.iter().any(|p| app(*p).as_ref() == Some(&self.data.path)))
+        // Android says so when the call ends.
+        Ok(cfg!(target_os = "android") || self.data.pids.iter().any(|p| app(*p).as_ref() == Some(&self.data.path)))
     }
 
     /// Mute, and what to do about connecting.
@@ -313,6 +314,9 @@ impl Activity for Call {
     }
 
     fn open(&self) {
+        #[cfg(target_os = "android")]
+        launch::focus(&self.data.path);
+        #[cfg(not(target_os = "android"))]
         launch::focus_process(&self.data.pids);
     }
 }

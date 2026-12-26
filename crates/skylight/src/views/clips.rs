@@ -434,6 +434,10 @@ impl Activity for Clips {
                 self.found = self.history.find("", "");
             }
         }
+        #[cfg(target_os = "android")]
+        if form == Form::Expanded && self.form != form {
+            crate::sources::clips::look();
+        }
         self.form = form;
         self.draw(ui)?;
         self.card.show(ui, form == Form::Expanded)

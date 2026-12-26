@@ -65,7 +65,7 @@ fn plan(card: &Card, width: f32, long: f32) -> Plan {
         let most = (wide - GAP * (ACTIONS - 1) as f32) / ACTIONS as f32;
         let mut x = TEXT;
         for action in &card.actions {
-            let w = (crate::settings::units(&action.label) * 7.6 + 26.0).clamp(56.0, most);
+            let w = (crate::settings::units(&action.label) * 7.6 + 26.0).clamp(56f32.min(most), most);
             buttons.push((x, y, w, BUTTON));
             x += w + GAP;
         }

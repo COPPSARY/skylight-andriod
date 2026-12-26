@@ -742,10 +742,10 @@ impl Music {
         })
     }
 
-    /// Whether there is a list of sounds worth opening. A Mac names one player
-    /// and keeps the volume of each app to itself.
+    /// Whether there is a list of sounds worth opening. A Mac and a phone
+    /// name one player and keep the volume of each app to themselves.
     fn mixes(&self) -> bool {
-        !cfg!(target_os = "macos") || self.players.len() > 1
+        !cfg!(any(target_os = "macos", target_os = "android")) || self.players.len() > 1
     }
 
     fn draw_sounds(&self, ui: &Ui) -> Result<()> {
@@ -1136,6 +1136,16 @@ impl Activity for Music {
         on_words((x, y), self.col.width, self.beside.is_some(), self.tall)
     }
 
+    fn slides_at(&self, x: f32, y: f32) -> bool {
+        let w = self.col.width;
+        if self.page == Page::Sounds {
+            return x >= level_x(w) - 12.0;
+        }
+        let y = y - self.low();
+        let on = |from: f32, width: f32, cy: f32| x >= from - 12.0 && x <= from + width + 12.0 && (y - cy).abs() <= 14.0;
+        self.page != Page::Outputs && (on(SEEK_X, seek_size(w).0, TIME_Y) || on(LOUD_X, loud_size(w).0, VOLUME_Y))
+    }
+
     fn scroll(&mut self, ui: &Ui, by: f32) -> Result<bool> {
         if self.page != Page::Lyrics || self.waiting.is_some() || self.sheet.is_empty() {
             return Ok(false);
@@ -1203,6 +1213,7 @@ mod tests {
 
     #[test]
     fn a_narrow_player_shows_fewer_icons() {
+        #[cfg(not(target_os = "android"))]
         assert_eq!(face_room(W), MAX_FACES);
         for w in [310.0, super::super::SONG_WIDTH / 2.0, W] {
             let end = PAD + face_room(w) as f32 * FACE_STEP - (FACE_STEP - FACE);

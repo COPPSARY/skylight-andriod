@@ -14,6 +14,9 @@ const FAST: f32 = 1800.0;
 /// Letting go counts from here, or from any distance at this speed.
 const DROP: f32 = 56.0;
 const FLICK: f32 = 520.0;
+/// The same for up. On a phone the island is at the edge of the glass, so there
+/// is little way to go.
+const LIFT: f32 = if cfg!(target_os = "android") { 18.0 } else { DROP };
 /// Without news for this long the fingers have left the touchpad.
 pub const QUIET: Duration = Duration::from_millis(140);
 /// Way to each further step, for swipes that may run on.
@@ -191,14 +194,14 @@ impl Pull {
         let still = self.last.is_none_or(|t| now.duration_since(t) > Duration::from_millis(90));
         let (by, speed) = (self.by, if still { (0.0, 0.0) } else { self.speed });
         *self = Self::default();
-        let done = |by: f32, speed: f32| {
+        let done = |by: f32, speed: f32, far: f32| {
             let along = speed * by.signum();
-            (by.abs() >= DROP && along > -FLICK) || (by.abs() > 12.0 && along >= FLICK)
+            (by.abs() >= far && along > -FLICK) || (by.abs() > 12.0 && along >= FLICK)
         };
-        if done(by.0, speed.0) {
+        if done(by.0, speed.0, DROP) {
             return Some(if by.0 > 0.0 { Step::Next } else { Step::Previous });
         }
-        (by.1 > 0.0 && done(by.1, speed.1)).then_some(Step::Up)
+        (by.1 > 0.0 && done(by.1, speed.1, LIFT)).then_some(Step::Up)
     }
 
     /// Speed to the side, for the spring that brings the island back.
@@ -340,7 +343,7 @@ mod tests {
         assert!(!p.busy());
         // Far to one side and back again, then resting: nothing happens.
         for (i, x) in [20.0, 90.0, 60.0, 10.0].into_iter().enumerate() {
-            p.drag((x, 30.0), at(20 * i as u64 + 20));
+            p.drag((x, LIFT - 4.0), at(20 * i as u64 + 20));
         }
         assert!(p.busy());
         assert_eq!(p.drop(at(400)), None);

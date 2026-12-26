@@ -10,8 +10,11 @@ use std::time::Duration;
 #[cfg_attr(windows, path = "../windows/sources/calls.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/calls.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/calls.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/calls.rs")]
 mod sys;
 pub use sys::{running, start, Mic};
+#[cfg(target_os = "android")]
+pub use sys::told;
 #[cfg(target_os = "macos")]
 pub use sys::app_of;
 

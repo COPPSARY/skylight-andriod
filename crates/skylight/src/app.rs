@@ -50,7 +50,10 @@ mod updates;
 // A Mac offers the calls of Windows, so it runs the same file.
 #[cfg_attr(any(windows, target_os = "macos"), path = "windows/app.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/app.rs")]
+#[cfg_attr(target_os = "android", path = "android/app.rs")]
 mod os;
+#[cfg(target_os = "android")]
+pub use os::{input, Input};
 
 /// Argument that lets a new process wait for the old one.
 pub const AGAIN: &str = "--again";
@@ -85,7 +88,7 @@ const LATER: Duration = Duration::from_secs(5 * 60);
 const CROSSED: Duration = Duration::from_millis(700);
 /// Called back over an app window, it opens only after this long.
 const LINGER: Duration = Duration::from_millis(550);
-const LOOK: Duration = Duration::from_millis(250);
+const LOOK: Duration = Duration::from_millis(if cfg!(target_os = "android") { 1000 } else { 250 });
 /// Height of a bar split round a camera: the camera's, unless that is too low
 /// for the artwork.
 fn row(camera: f32) -> f32 {
@@ -110,7 +113,8 @@ const NOTCH_ROUND: f32 = 12.0;
 #[cfg(target_os = "macos")]
 const GLANCE: Duration = Duration::from_secs(3);
 /// How long it stays when called without the pointer reaching it.
-const CALLED: Duration = Duration::from_millis(1500);
+// A finger has to come back for a second tap.
+const CALLED: Duration = Duration::from_millis(if cfg!(target_os = "android") { 3000 } else { 1500 });
 /// Part of the top edge that calls the island.
 const CALL: f32 = 200.0;
 
@@ -408,6 +412,8 @@ pub fn run() -> Result<()> {
                 }
             }
         }
+        #[cfg(target_os = "android")]
+        a.meet_camera();
         a.windows.hang(a.config.notch)?;
         a.dress()?;
         a.dressed = true;
@@ -739,6 +745,14 @@ impl App {
         self.extras_right.set(&self.ui, right)
     }
 
+    /// How much of the canvas can be seen, in DIPs.
+    fn usable(&self) -> f32 {
+        #[cfg(target_os = "android")]
+        return self.windows.usable();
+        #[cfg(not(target_os = "android"))]
+        CANVAS.0
+    }
+
     /// What music, AI, a bubble and the pet leave free on a bar that is not split.
     fn room(&mut self) -> f32 {
         let view = self.state.view();
@@ -747,7 +761,7 @@ impl App {
         // What opens is as wide as the bar, with the gear where a bubble is. The
         // bar is in the middle, so what is at one end counts for both.
         let ball = bubble.and_then(|k| self.views.get(k)).map_or(PILL, |a| a.ball());
-        CANVAS.0 - music - ai - self.pet_room() - (GAP + ball + GAP) * 2.0
+        self.usable() - music - ai - self.pet_room() - (GAP + ball + GAP) * 2.0
     }
 
     /// The card of the date or the tasks count, when `x`, from the left end of
@@ -791,7 +805,7 @@ impl App {
         let (one, other) = self.base_wings(view);
         // The pet is at the right end, and a bubble hangs off it.
         let ball = bubble.and_then(|k| self.views.get(k)).map_or(0.0, |a| GAP + a.ball());
-        let room = (CANVAS.0 - camera.width) / 2.0 - one.max(other + self.pet_room() + ball);
+        let room = (self.usable() - camera.width) / 2.0 - one.max(other + self.pet_room() + ball);
         if pad <= room { pad } else { 0.0 }
     }
 
@@ -1127,6 +1141,9 @@ impl App {
         self.main.slide(&self.ui, middle + shift)?;
         // The quick menu leads to the settings by itself.
         let geared = open && self.state.wanted() && view != View::Expanded(Kind::Menu);
+        // A phone held upright has no room for it. There a long press does the same.
+        #[cfg(target_os = "android")]
+        let geared = geared && self.windows.gear_fits();
         if geared != self.geared {
             self.geared = geared;
             self.gear.show(&self.ui, geared)?;
@@ -1295,6 +1312,11 @@ impl App {
 
     /// Under a fullscreen app.
     fn unseen(&self) -> bool {
+        // Nor while the screen is off.
+        #[cfg(target_os = "android")]
+        if os::asleep() {
+            return true;
+        }
         self.fullscreen && !self.config.fullscreen
     }
 
@@ -1363,6 +1385,13 @@ impl App {
                 Event::Linked(trouble) => self.linked(trouble)?,
                 Event::Run(run) => self.run(run)?,
                 Event::Notice(n) => self.notice(*n)?,
+                #[cfg(target_os = "android")]
+                Event::Chat(name) => {
+                    self.config.notify.push(name);
+                    self.notices.allow(self.config.notify.clone());
+                    self.save_config();
+                    self.fill_settings(None, None)?;
+                }
                 Event::Ai(tool, update) => self.ai(tool, update)?,
                 Event::Ask(ask) => self.ask(*ask)?,
                 Event::Desk(desk) => self.desk(desk)?,
@@ -1420,7 +1449,7 @@ impl App {
                 Event::IconChosen(chosen) => self.icon_chosen(chosen)?,
                 Event::CustomImage(chosen) => self.custom_image_chosen(chosen)?,
                 Event::CustomImported(got) => self.custom_imported(got)?,
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "android"))]
                 Event::Desktop(news) => self.desktop(news)?,
                 Event::Picture(got) => self.pictured(got.map(|p| *p))?,
                 Event::Reel(frame) => self.reeled(&frame)?,
@@ -2369,9 +2398,14 @@ impl App {
 
     /// New resolution, scale or wake from sleep.
     fn display_changed(&mut self) -> Result<()> {
+        #[cfg(target_os = "android")]
+        self.meet_camera();
         self.windows.place()?;
         if (self.windows.real_scale() - self.ui.scale).abs() > 0.01 {
             // Everything is drawn for one scale, so begin afresh.
+            #[cfg(target_os = "android")]
+            crate::bridge::ask("restart", "");
+            #[cfg(not(target_os = "android"))]
             if let Ok(exe) = std::env::current_exe() {
                 if std::process::Command::new(exe).arg(AGAIN).spawn().is_ok() {
                     os::quit();
@@ -3137,6 +3171,8 @@ mod tests {
 
     use super::*;
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn the_lyrics_beside_the_player_fit_the_canvas() {
         let card = song(0.0);

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 #[cfg_attr(windows, path = "../windows/sources/picture.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/sources/picture.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/sources/picture.rs")]
+#[cfg_attr(target_os = "android", path = "../android/sources/picture.rs")]
 mod os;
 use os::{ask, decode};
 
@@ -341,6 +342,8 @@ mod tests {
         assert_eq!([seen(0.5, 0.1), seen(0.5, 0.9), seen(0.01, 0.16), seen(0.99, 0.84)], [0; 4]);
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn reads_the_app_icon_and_refuses_text() {
         os::ready(false);
@@ -351,6 +354,8 @@ mod tests {
         assert!(load("nowhere.png").is_err());
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn a_logo_is_a_png_of_a_sensible_size() {
         os::ready(false);
