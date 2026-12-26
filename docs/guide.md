@@ -10,12 +10,18 @@ What Skylight Android does, and what it does not do.
 | Swipe sideways on an open card | Go to the next one |
 | Swipe up | Close the card. Again puts the island away |
 | Tap the top edge of the screen | Bring the island back |
-| Hold the island | Quick settings |
-| Tap the gear | All settings |
+| Swipe down from the top | Your notifications, as usual |
+| Hold the island | Quick settings, with **All settings** at the end |
+| Tap the gear | All settings. A phone held upright has no room for it, so hold the island there |
+
+The dots at the bottom of a card say how many there are.
+
+On the lock screen the cards stay closed, and messages show only as much as Android
+itself may show there.
 
 ## Hiding
 
-The island hides while an app is open, and comes back on the home screen. Messages, calls and reminders still pop up. This needs the switch
+The island hides while an app is open, and comes back on the home screen. Messages and reminders still pop up. This needs the switch
 **Sit at the top, and hide over apps** on the start page of the app.
 
 Under **Settings > Island > Showing**, **Auto hide** has three choices: **Off** keeps the
@@ -30,8 +36,8 @@ they are opened. The island can stay over those.
 | Card | At first | What to know |
 | --- | --- | --- |
 | Music | On | Cover, title, lyrics, and the buttons of the player |
-| Calls | On | Who it is and how long, once the call was answered |
-| Messages | On | A chat app is added when its first message comes. Others are under **Notifications** |
+| Calls | On | Who it is and how long, once the call was answered. **Hang up** is there if the app that calls has it |
+| Messages | On | A tap opens the chat. A chat app is added when its first message comes. Others are under **Notifications** |
 | Focus timer | On | Work and break times are under **Cards > Focus** |
 | Calendar | On | The month. Days with a reminder have a dot |
 | Memory | On | How much is used in all |
@@ -70,4 +76,5 @@ says that Skylight pasted from the clipboard. Pictures are left out.
 | It is gone after a while | **Keep running** and **Start by itself** on the start page |
 | It stays over apps | Look whether **Sit at the top, and hide over apps** says On |
 | A switch is grey, or restricted | App info, the menu at the top right, **Allow restricted settings** |
+| Messages show twice | **Messages show twice?** on the start page. The second one is Android's own |
 | No messages | **Read notifications** on the start page, then **Notifications** in the settings |
