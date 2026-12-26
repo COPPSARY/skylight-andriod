@@ -11,7 +11,7 @@
 ![Written in Rust and Kotlin](https://img.shields.io/badge/written%20in-Rust%20%2B%20Kotlin-b7410e)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Features](#features) · [Install](#install) · [Use it](#use-it) · [Privacy](#privacy) · [Build](#build-from-source) · [Contributing](#contributing)
+[Features](#features) · [Download](#install) · [Use it](#use-it) · [Privacy](#privacy) · [Build](#build-from-source) · [Contributing](#contributing)
 
 <img src="docs/images/hero.webp" width="880" alt="A tablet and a phone. On the tablet the island is open and shows a song with its controls. On the phone it shows a call with Mute and Hang up">
 
@@ -53,16 +53,19 @@ Fifteen looks, or make your own with a picture and colours.
 
 ## Install
 
+**[Download Skylight-Android-0.1.0.apk](https://github.com/COPPSARY/skylight-andriod/releases/download/v0.1.0-beta/Skylight-Android-0.1.0.apk)** · [All releases](https://github.com/COPPSARY/skylight-andriod/releases)
+
+**You need** Android 5.0 or later on a 64-bit ARM device, which most phones and tablets
+are. For others, [build the APK](#build-from-source) yourself.
+
 > [!NOTE]
-> Version 0.1.0 is an early beta. There is no download yet, so
-> [build the APK](#build-from-source) first.
+> Version 0.1.0 is an early beta: things may still change or break.
 
-**You need** Android 5.0 or later, on ARM or Intel.
-
-1. Copy `apk/Skylight-Android-0.1.0.apk` to the device and open it. Or use a cable, with USB debugging on:
+1. Download the APK on the device and open it. Or download it on a computer and use a
+   cable, with USB debugging on:
 
    ```sh
-   adb install -r apk/Skylight-Android-0.1.0.apk
+   adb install -r Skylight-Android-0.1.0.apk
    ```
 
 2. Android asks once whether it may install apps from there. Allow it.
