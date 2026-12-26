@@ -173,7 +173,8 @@ impl App {
                     switch(tr("Synced lyrics"), c.lyrics, Pick::Lyrics).note(tr("Sends title and artist to a lyrics service").into()),
                 ];
                 // A split card has its own place for them.
-                if c.lyrics && !self.split() {
+                // A phone is too narrow for both.
+                if c.lyrics && !self.split() && !cfg!(target_os = "android") {
                     let row = switch(tr("Lyrics beside the player"), c.lyrics_beside, Pick::LyricsBeside);
                     rows.push(row.note(tr("Off, the full lyrics open over it").into()));
                 }
@@ -186,7 +187,7 @@ impl App {
                     let (found, on) = (connect::available(i), self.tool_on(i));
                     let heard = self.views.ai.as_ref().is_some_and(|v| v.heard(i));
                     let note = match (found, on, heard) {
-                        (false, ..) => if cfg!(target_os = "macos") { tr("Not found on this Mac") } else { tr("Not found on this PC") },
+                        (false, ..) => if cfg!(target_os = "macos") { tr("Not found on this Mac") } else if cfg!(target_os = "android") { tr("Runs on a computer, not on a phone") } else { tr("Not found on this PC") },
                         (_, false, _) => tr_ctx("Off", "ai"),
                         // Switched on in the file, which never adds a hook.
                         (_, true, _) if i == 1 && !connect::connected(1) => tr("On. To answer it here, turn it off and on again"),
@@ -539,13 +540,18 @@ impl App {
             Page::Showing => {
                 #[cfg(target_os = "linux")]
                 let hiding = if crate::desk::missing() { tr("Sees all apps once its GNOME extension runs. Sign out and in") } else { tr("Over apps, or until you call it") };
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(target_os = "android")]
+                let hiding = if self.windows.hears_apps() { tr("Over apps, or until you call it") } else { tr("Over apps needs a switch on the start page of the app") };
+                #[cfg(not(any(target_os = "linux", target_os = "android")))]
                 let hiding = tr("Over apps, or until you call it");
                 items.push(Item::Choice {
                     label: tr("Auto hide"), note: hiding.into(),
                     options: vec![tr("Off"), tr("Over apps"), tr_ctx("Always", "hide")], at: HIDING.iter().position(|h| *h == c.hide), what: Which::Hide,
                 });
-                if c.hide != Hide::Off {
+                if c.hide != Hide::Off && cfg!(target_os = "android") {
+                    items.push(on(tr("Tap the top edge to call it"), c.edge, Pick::Edge, ""));
+                    items.push(on(tr("Alerts while hidden"), c.alerts, Pick::Alerts, tr("Messages, calls and reminders")));
+                } else if c.hide != Hide::Off {
                     let key = if c.shortcuts && !c.keys[0].is_empty() { fill(tr("{} always works"), &[("", &c.keys[0])]) } else { tr("Set a shortcut to call it otherwise").into() };
                     items.push(on(tr("Rest on the top edge to call it"), c.edge, Pick::Edge, &key));
                     items.push(on(tr("Alerts while hidden"), c.alerts, Pick::Alerts, tr("Questions from AI tools always show")));
@@ -610,24 +616,27 @@ impl App {
                 });
             }
             Page::Notices => {
-                items.push(Item::Head("GitHub"));
-                items.push(on(tr("GitHub pull requests"), c.github, Pick::GitHub, &self.github_note()));
-                if c.github {
-                    items.push(on(tr("Checks"), c.github_checks, Pick::GitHubChecks, tr("Passed and failed check runs and statuses")));
-                    items.push(on(tr("Review requests"), c.github_review_requests, Pick::GitHubReviewRequests, tr("When your review is requested or removed")));
-                    items.push(on(tr("Reviews"), c.github_reviews, Pick::GitHubReviews, tr("Approvals, change requests and comments on your pull requests")));
-                    items.push(on(tr("Merges"), c.github_merges, Pick::GitHubMerges, tr("When your pull requests are merged")));
-                    let checking = matches!(self.github_status, github::GhStatus::Checking);
-                    let mut row = Row::new(tr("Check now"), End::Word(if checking { tr("Checking\u{2026}") } else { tr("Check") }), Pick::GitHubCheck);
-                    row.pick = row.pick.filter(|_| !checking);
-                    items.push(Item::Row(row));
+                // Its program does not run on a phone.
+                if !cfg!(target_os = "android") {
+                    items.push(Item::Head("GitHub"));
+                    items.push(on(tr("GitHub pull requests"), c.github, Pick::GitHub, &self.github_note()));
+                    if c.github {
+                        items.push(on(tr("Checks"), c.github_checks, Pick::GitHubChecks, tr("Passed and failed check runs and statuses")));
+                        items.push(on(tr("Review requests"), c.github_review_requests, Pick::GitHubReviewRequests, tr("When your review is requested or removed")));
+                        items.push(on(tr("Reviews"), c.github_reviews, Pick::GitHubReviews, tr("Approvals, change requests and comments on your pull requests")));
+                        items.push(on(tr("Merges"), c.github_merges, Pick::GitHubMerges, tr("When your pull requests are merged")));
+                        let checking = matches!(self.github_status, github::GhStatus::Checking);
+                        let mut row = Row::new(tr("Check now"), End::Word(if checking { tr("Checking\u{2026}") } else { tr("Check") }), Pick::GitHubCheck);
+                        row.pick = row.pick.filter(|_| !checking);
+                        items.push(Item::Row(row));
+                    }
                 }
                 items.push(Item::Head(if cfg!(target_os = "macos") {
                     tr("Notifications from apps")
                 } else {
                     tr("Apps that may show notifications")
                 }));
-                items.extend(self.rows(page, trouble).into_iter().map(Item::Row));
+                items.extend(self.rows(Page::System, trouble).into_iter().map(Item::Row));
             }
             Page::Focus => {
                 let add = if c.notch { tr("Add to notch") } else { tr("Add to island") };
@@ -645,15 +654,15 @@ impl App {
             Page::Calendar => {
                 let add = if c.notch { tr("Add to notch") } else { tr("Add to island") };
                 let card = switch(add, c.calendar_card, Pick::Calendar);
-                items.push(Item::Row(card.note(tr("Swipe sideways on the open card to find it, or click the date on the bar").into())));
+                items.push(Item::Row(card.note((if cfg!(target_os = "android") { tr("Swipe sideways on the open card to find it, or tap the date on the bar") } else { tr("Swipe sideways on the open card to find it, or click the date on the bar") }).into())));
             }
             Page::Clips => {
                 let add = if c.notch { tr("Add to notch") } else { tr("Add to island") };
                 let card = switch(add, c.clip_card, Pick::Clips);
-                items.push(Item::Row(card.note(tr("The last texts, links and pictures you copied, to copy again or drag out").into())));
+                items.push(Item::Row(card.note((if cfg!(target_os = "android") { tr("The last texts and links. It looks when you open the card") } else { tr("The last texts, links and pictures you copied, to copy again or drag out") }).into())));
                 let broken = self.views.clips.as_ref().is_some_and(Clips::broken);
                 let folder = pins::folder();
-                let note = if broken { tr("Cannot read or write {path}") } else { tr("In {path}") };
+                let note = if broken { tr("Cannot read or write {path}") } else if cfg!(target_os = "android") { tr("On this device only") } else { tr("In {path}") };
                 items.push(on(tr("Save pinned ones"), c.clip_save, Pick::ClipSave, &fill(note, &[("path", &folder.display())])));
                 items.push(Item::Row(Row::new(tr("Clear everything"), End::Nothing, Pick::ClipClear).note(tr("Also pinned and saved ones").into())));
                 items.push(Item::Hint(tr("The rest is only in memory, and gone when Skylight closes. What a password manager marks as secret is left out. Nothing is sent anywhere").into()));
@@ -960,6 +969,43 @@ impl App {
         Ok(())
     }
 
+    /// The first time it can be told that an app is open, the island begins to
+    /// make way for apps. Who turns that off keeps it off.
+    #[cfg(target_os = "android")]
+    pub(super) fn meet_apps(&mut self) {
+        let file = crate::boot::folder("HOME", "").join("apps-met");
+        if file.exists() || std::fs::write(&file, "").is_err() || self.config.hide != Hide::Off {
+            return;
+        }
+        self.config.hide = Hide::Apps;
+        self.save_config();
+    }
+
+    /// The first time there is a camera in the way, the island goes around it. It
+    /// stays that way or not, as the user likes.
+    #[cfg(target_os = "android")]
+    pub(super) fn meet_camera(&mut self) {
+        let met = Config::path().with_file_name("camera-met");
+        if !self.windows.has_camera() || met.exists() || std::fs::write(&met, "").is_err() {
+            return;
+        }
+        let around = Config { notch: true, notch_split: true, ..self.config.clone() };
+        if self.sync_config(around).unwrap_or(false) {
+            self.save_config();
+        }
+    }
+
+    /// The screen has another height for the settings, which are made anew for that.
+    #[cfg(target_os = "android")]
+    pub(super) fn refit_settings(&mut self) -> Result<()> {
+        let Some(old) = self.settings.take() else { return Ok(()) };
+        let page = if old.page == Page::Search { Page::Look } else { old.page };
+        old.frame.leave();
+        drop(old);
+        self.settings = Some(Settings::open(&self.ui, os::settings_proc(), self.config.settings_black as f32 / 100.0)?);
+        self.turn(page, None)
+    }
+
     /// Looks behind the settings only while something of it can be seen.
     pub(super) fn watch_settings(&mut self) {
         let area = self.settings.as_ref().filter(|_| self.config.settings_black < 100 && !behind::hides()).and_then(|s| s.frame.area());
@@ -969,7 +1015,7 @@ impl App {
     }
 
     /// Other windows may have come or gone behind the settings.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     pub(super) fn glance(&self) {
         #[cfg(windows)]
         if let Some(behind) = &self.behind_settings {
@@ -1127,6 +1173,19 @@ impl App {
             Pick::ExportCustom => {
                 if let Some(draft) = &self.studio_draft {
                     self.custom_trouble = Some(match self.custom_store.export(draft, &crate::custom::downloads()) {
+                        // Android keeps apps out of the folder the user looks in, so it copies the file.
+                        #[cfg(target_os = "android")]
+                        Ok(path) => {
+                            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                            let done = crate::bridge::ask("export", &path.to_string_lossy()) == "yes";
+                            let _ = std::fs::remove_file(&path);
+                            if done {
+                                fill(tr("Saved to {path}"), &[("path", &format!("Downloads/{name}"))])
+                            } else {
+                                fill(tr("Could not export the theme: {e}"), &[("e", &"Android said no")])
+                            }
+                        }
+                        #[cfg(not(target_os = "android"))]
                         Ok(path) => fill(tr("Saved to {path}"), &[("path", &path.display())]),
                         Err(e) => e,
                     });

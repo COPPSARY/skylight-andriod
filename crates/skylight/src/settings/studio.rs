@@ -257,7 +257,7 @@ impl Settings {
 
     pub(super) fn draw_delete_modal(&self, c: &Canvas) -> Result<()> {
         // Backdrop dims the underlying settings UI.
-        c.card((0.0, 0.0, SIZE.0, SIZE.1), 0.0, &c.color((0.0, 0.0, 0.0), 0.58)?);
+        c.card((0.0, 0.0, SIZE.0, high()), 0.0, &c.color((0.0, 0.0, 0.0), 0.58)?);
         let (card, cancel, delete) = modal_layout();
         c.card((card.0, card.1 + 6.0, card.2, card.3), 18.0, &c.color((0.0, 0.0, 0.0), 0.4)?);
         c.card(card, 16.0, &c.color((0.145, 0.145, 0.16), 1.0)?);
@@ -301,7 +301,7 @@ impl Settings {
 
 /// Centered delete confirmation modal card and its Cancel / Delete buttons.
 pub(super) fn modal_layout() -> (Area, Area, Area) {
-    let card = ((SIZE.0 - MODAL.0) / 2.0, (SIZE.1 - MODAL.1) / 2.0, MODAL.0, MODAL.1);
+    let card = ((SIZE.0 - MODAL.0) / 2.0, (high() - MODAL.1) / 2.0, MODAL.0, MODAL.1);
     let btn_w = 112.0;
     let btn_h = 36.0;
     let gap = 14.0;

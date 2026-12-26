@@ -38,7 +38,8 @@ pub(super) const SECTIONS: [Section; 8] = [
     },
     Section {
         name: "General", icon: &icons::MIXER, tint: (0.45, 0.45, 0.5),
-        tabs: &[(Page::General, "General"), (Page::Keys, "Shortcuts")],
+        // A phone has no keys for shortcuts.
+        tabs: if cfg!(target_os = "android") { &[(Page::General, "General")] } else { &[(Page::General, "General"), (Page::Keys, "Shortcuts")] },
     },
 ];
 
@@ -66,7 +67,9 @@ pub(super) fn tabs(page: Page) -> &'static [(Page, &'static str)] {
 
 /// Where each tab is. They end beside the button to close.
 pub(super) fn tab_areas(page: Page) -> Vec<Area> {
-    let widths: Vec<f32> = tabs(page).iter().map(|t| units(tr(t.1)) * 7.4 + 28.0).collect();
+    // On a phone the island hangs into the middle of the header.
+    let (letter, air) = if cfg!(target_os = "android") { (6.6, 20.0) } else { (7.4, 28.0) };
+    let widths: Vec<f32> = tabs(page).iter().map(|t| units(tr(t.1)) * letter + air).collect();
     let mut x = CLOSE.0 - 12.0 - widths.iter().sum::<f32>();
     widths.into_iter().map(|w| { x += w; (x - w, TABS_AT, w, TABS_H) }).collect()
 }
@@ -83,8 +86,8 @@ mod tests {
             assert!(SECTIONS[section(*page)].tabs.iter().any(|t| t.0 == *page));
         }
         // All but the quick menu, the search, and the studio with its editor.
-        assert_eq!(all.len(), 21);
-        assert!(SIDE_Y + SECTIONS.len() as f32 * TAB < SIZE.1);
+        assert_eq!(all.len(), if cfg!(target_os = "android") { 20 } else { 21 });
+        assert!(SIDE_Y + SECTIONS.len() as f32 * TAB < high());
     }
 
     #[test]

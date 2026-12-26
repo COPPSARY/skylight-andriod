@@ -55,6 +55,7 @@ use themes::*;
 #[cfg_attr(windows, path = "../windows/settings.rs")]
 #[cfg_attr(target_os = "macos", path = "../mac/settings.rs")]
 #[cfg_attr(target_os = "linux", path = "../linux/settings.rs")]
+#[cfg_attr(target_os = "android", path = "../android/settings.rs")]
 mod frame;
 pub use frame::{Frame, Proc};
 #[cfg(windows)]
@@ -66,9 +67,36 @@ const ENTER: u32 = 0x0d;
 const BACK: u32 = 0x08;
 const DELETE: u32 = 0x2e;
 
-const SIZE: (f32, f32) = (820.0, 600.0);
+/// How large it is at least. A phone on its side is wide, but not high.
+const SIZE: (f32, f32) = (820.0, if cfg!(target_os = "android") { 420.0 } else { 600.0 });
+
+/// How high it is on a screen with more room, in DIPs.
+#[cfg(target_os = "android")]
+static HIGH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(SIZE.1 as u32);
+
+fn high() -> f32 {
+    #[cfg(target_os = "android")]
+    return HIGH.load(std::sync::atomic::Ordering::Relaxed) as f32;
+    #[cfg(not(target_os = "android"))]
+    SIZE.1
+}
+
+/// Fits the next window to a screen with this much room, in dp. True if that is
+/// another height than before. On a tablet nothing gets much larger than usual,
+/// so there is more to see instead.
+#[cfg(target_os = "android")]
+pub fn fit((wide, tall): (f32, f32)) -> bool {
+    let to = height((wide, tall));
+    HIGH.swap(to, std::sync::atomic::Ordering::Relaxed).abs_diff(to) > 8
+}
+
+#[cfg(target_os = "android")]
+fn height((wide, tall): (f32, f32)) -> u32 {
+    let scale = (wide / SIZE.0).min(1.15).min(tall / SIZE.1).max(0.1);
+    (tall / scale).clamp(SIZE.1, 1200.0) as u32
+}
 const SIDE: f32 = 196.0;
-const TAB: f32 = 44.0;
+const TAB: f32 = if cfg!(target_os = "android") { 38.0 } else { 44.0 };
 const SIDE_Y: f32 = 108.0;
 /// The field to search in, above the sections.
 const FIND: Area = (10.0, 60.0, SIDE - 20.0, 34.0);
@@ -102,7 +130,7 @@ const CUSTOM_ROW_H: f32 = 72.0;
 const SHAPE_H: f32 = 76.0;
 
 /// The colour of the logo.
-const SKY: Rgb = (0.25, 0.64, 1.0);
+const SKY: Rgb = if cfg!(target_os = "android") { (0.16, 0.76, 0.45) } else { (0.25, 0.64, 1.0) };
 
 type Rgb = (f32, f32, f32);
 /// How strong the ink of less important text is.
@@ -509,13 +537,14 @@ pub struct Settings {
 
 impl Settings {
     pub fn open(ui: &Ui, proc: Proc, black: f32) -> Result<Self> {
+        let size = (SIZE.0, high());
         let root = ui.c.CreateContainerVisual()?;
-        root.SetSize(ui.v2(SIZE))?;
-        let glass = Glass::new(ui, SIZE, black)?;
+        root.SetSize(ui.v2(size))?;
+        let glass = Glass::new(ui, size, black)?;
         root.Children()?.InsertAtTop(&glass.root)?;
         let plain = |put: &ContainerVisual| -> Result<ContainerVisual> {
             let v = ui.c.CreateContainerVisual()?;
-            v.SetSize(ui.v2(SIZE))?;
+            v.SetSize(ui.v2(size))?;
             put.Children()?.InsertAtTop(&v)?;
             Ok(v)
         };
@@ -540,9 +569,9 @@ impl Settings {
         let fold = drawn(&sheet, nothing)?;
         let below = plain(&root)?;
         let thumbs = [Thumb::new(ui, &below, true)?, Thumb::new(ui, &below, false)?];
-        let (side, head, ask) = (drawn(&root, (SIDE, SIZE.1))?, drawn(&root, (SIZE.0 - SIDE, PAGE.1))?, drawn(&root, nothing)?);
+        let (side, head, ask) = (drawn(&root, (SIDE, high()))?, drawn(&root, (SIZE.0 - SIDE, PAGE.1))?, drawn(&root, nothing)?);
         head.visual.SetOffset(ui.v3((SIDE, 0.0)))?;
-        let frame = Frame::open(ui, proc, SIZE, glass::ROUND, &root)?;
+        let frame = Frame::open(ui, proc, size, glass::ROUND, &root)?;
         Ok(Self {
             frame, glass, seen: None, page: Page::Look, last: std::array::from_fn(|i| SECTIONS[i].tabs[0].0), title: "", items: vec![], theme: Theme::default(), scroll: 0.0,
             at: None, held: None, sweep: None, unfolded: None, listening: None, trouble: None, sheet, under, text, over, fold, folded: true, live: Live::default(), bead, wash, side, head, thumbs, ask, tall: 0.0, washed: None, asked: false, pet: None, art: None, turned: None,
@@ -579,6 +608,12 @@ impl Settings {
     pub fn grips(&self, x: f32, y: f32) -> bool {
         let taken = inside(CLOSE, (x, y)) || tab_areas(self.page).into_iter().any(|a| inside(a, (x, y)));
         y < PAGE.1 && !taken && self.delete_modal.is_none()
+    }
+
+    /// Whether the keyboard of a phone should be up.
+    #[cfg(target_os = "android")]
+    pub fn writes(&self) -> bool {
+        self.typing || self.rename_edit.is_some()
     }
 
     pub fn front(&self) {
@@ -780,7 +815,7 @@ impl Settings {
 
     fn longest(&self) -> f32 {
         let all: f32 = self.items.iter().map(Item::height).sum();
-        (HEAD_Y + all + PAD - SIZE.1).max(0.0)
+        (HEAD_Y + all + PAD - high()).max(0.0)
     }
 
     /// Moves the page to where it is scrolled to, in this many milliseconds.
@@ -1278,7 +1313,7 @@ impl Settings {
 
     fn paint(&mut self, ui: &Ui) -> Result<()> {
         // No picture can be larger than this.
-        let tall = (HEAD_Y + self.items.iter().map(Item::height).sum::<f32>() + PAD).clamp(SIZE.1, 16000.0 / ui.scale);
+        let tall = (HEAD_Y + self.items.iter().map(Item::height).sum::<f32>() + PAD).clamp(high(), 16000.0 / ui.scale);
         if tall != self.tall {
             self.text.resize(ui, (SIZE.0 - PAGE.0, tall - PAGE.1))?;
             self.tall = tall;
@@ -1301,7 +1336,7 @@ impl Settings {
     fn paint_ask(&mut self, ui: &Ui) -> Result<()> {
         if self.delete_modal.is_some() || self.asked {
             self.asked = self.delete_modal.is_some();
-            self.ask.resize(ui, if self.asked { SIZE } else { (1.0, 1.0) })?;
+            self.ask.resize(ui, if self.asked { (SIZE.0, high()) } else { (1.0, 1.0) })?;
             self.ask.redraw(ui, |c| if self.delete_modal.is_some() { self.draw_delete_modal(c) } else { Ok(()) })?;
         }
         Ok(())
@@ -1414,10 +1449,12 @@ mod tests {
         assert_eq!((both[0].0 .1, both[0].0 .3), (100.0, 58.0));
     }
 
+    // Not on a phone, which has no such thing or not the files for it.
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn a_step_fits_without_scrolling() {
         use crate::guide::{shown, Stage};
-        assert!(HEAD_Y + GUIDE + PAD <= SIZE.1);
+        assert!(HEAD_Y + GUIDE + PAD <= high());
         for step in Step::CALLS.into_iter().chain(Step::MESSAGES) {
             for gone in [false, true] {
                 let s = shown(step, gone, &Stage::Offer, Some("Something is wrong".into()));
@@ -1470,7 +1507,7 @@ mod tests {
     fn delete_modal_is_centered_with_side_by_side_buttons() {
         let (card, cancel, delete) = modal_layout();
         assert!(((card.0 + card.2 / 2.0) - SIZE.0 / 2.0).abs() < 0.01);
-        assert!(((card.1 + card.3 / 2.0) - SIZE.1 / 2.0).abs() < 0.01);
+        assert!(((card.1 + card.3 / 2.0) - high() / 2.0).abs() < 0.01);
         assert!((cancel.1 - delete.1).abs() < 0.01);
         assert!(cancel.0 + cancel.2 < delete.0);
         assert!(cancel.0 >= card.0 && delete.0 + delete.2 <= card.0 + card.2);
@@ -1556,5 +1593,16 @@ mod tests {
         assert!(ws[0] >= 2.0 * 13.0 + 16.0);
         assert!(ws[1] >= 4.0 * 13.0 + 16.0);
         assert_eq!(ws[2], 7.0 * 7.1 + 22.0);
+    }
+
+    #[cfg(target_os = "android")]
+    #[test]
+    fn a_tablet_shows_more_of_a_page() {
+        // Phones on their side, large and small.
+        assert_eq!(height((914.0, 380.0)), 420);
+        assert_eq!(height((640.0, 300.0)), 420);
+        // A tablet on its side, and upright.
+        assert!((500..700).contains(&height((1280.0, 700.0))));
+        assert!(height((800.0, 1200.0)) > 1100);
     }
 }

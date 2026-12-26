@@ -29,7 +29,7 @@ impl Settings {
         let Item::List { options, at, what, .. } = item else { return None };
         let mut area = list_areas(options, r.start).1;
         // A long one moves up, so that its end stays in the window.
-        area.1 = area.1.min(self.scroll + SIZE.1 - area.3 - 12.0).max(self.scroll + PAGE.1 + 4.0);
+        area.1 = area.1.min(self.scroll + high() - area.3 - 12.0).max(self.scroll + PAGE.1 + 4.0);
         let line = |n: usize| (area.0, area.1 + 5.0 + n as f32 * OPTION, area.2, OPTION);
         let over = self.spot().and_then(|at| (0..options.len()).find(|n| inside(line(*n), at)));
         Some(OpenList { options, at: *at, what: *what, area, over })

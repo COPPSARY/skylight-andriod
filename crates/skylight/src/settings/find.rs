@@ -276,6 +276,7 @@ mod tests {
             panic!("{} items", all.len())
         };
         assert_eq!((a.label.as_str(), b.label.as_str()), ("Battery", "Low battery at"));
+        #[cfg(not(target_os = "android"))]
         assert!(matches!(results("shortcuts", page)[0], Item::Path(Page::Keys)));
         assert!(matches!(results("qqqq", page)[..], [Item::Hint(_), Item::Hint(_)]));
     }
