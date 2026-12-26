@@ -226,11 +226,14 @@ class Listener : NotificationListenerService() {
         }
         val hushed = known && !rank.matchesInterruptionFilter()
         val more = one.notification.extras
+        val secret = secret(one, rank.takeIf { known })
+        leads[one.packageName] = one
+        if (one.notification.category == Notification.CATEGORY_MESSAGE) notes.edit().putString(CHAT, one.packageName).apply()
         Host.tell("notice", JSONObject()
             .put("app", one.packageName)
             .put("name", Host.label(one.packageName))
-            .put("title", more.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
-            .put("body", more.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
+            .put("title", if (secret) "" else more.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
+            .put("body", if (secret) "New message" else more.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
             .put("quiet", again || low || hushed)
             .put("chat", one.notification.category == Notification.CATEGORY_MESSAGE)
             .toString())
@@ -281,6 +284,9 @@ class Listener : NotificationListenerService() {
 
     companion object {
         private val ENDS = listOf("hang up", "end call", "end", "decline", "k\u1ebft th\u00fac", "k\u1ebft th\u00fac cu\u1ed9c g\u1ecdi", "g\u00e1c m\u00e1y")
+        /** The app the last message came from. */
+        const val CHAT = "last-chat"
+
         /** The user allowed it. */
         fun allowed(context: Context): Boolean {
             val all = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false

@@ -57,6 +57,8 @@ class MainActivity : Sheet() {
                 { Compat.kept(this) },
                 { open(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true) },
                 { open(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, false) }) else null,
+            Wish("Messages show twice?", "Android puts its own pop-up under the island, and no app can turn that off for you. Tap here, then turn off the pop-up of your chat app (\u201cPop-up\u201d or \u201cPop on screen\u201d). It still shows on the island.", false,
+                { null }, ::askPopups),
             if (Makers.strict) Wish("Start by itself", "${Build.MANUFACTURER.replaceFirstChar(Char::uppercase)} stops apps in the background. Allow Skylight there if the island goes away.", false,
                 { null },
                 { if (!Makers.open(this)) open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true) }) else null,
@@ -129,6 +131,13 @@ class MainActivity : Sheet() {
         val row = Bundle().apply { putString(":settings:fragment_args_key", me) }
         val to = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", me).putExtra(":settings:show_fragment_args", row)
         runCatching { startActivity(to) }.onFailure { open(Settings.ACTION_ACCESSIBILITY_SETTINGS, false) }
+    }
+
+    /** The notifications of the app that wrote last, or of all apps. */
+    private fun askPopups() {
+        val chat = notes.getString(Listener.CHAT, null)
+        val one = Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", chat).putExtra("app_package", chat)
+        if (chat == null || runCatching { startActivity(one) }.isFailure) open(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, false)
     }
 
     private fun askNews() {

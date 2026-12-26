@@ -115,6 +115,9 @@ impl Activity for Notice {
     }
 
     fn open(&self) {
+        #[cfg(target_os = "android")]
+        launch::chat(&self.data.id);
+        #[cfg(not(target_os = "android"))]
         launch::focus(&self.data.id);
     }
 }

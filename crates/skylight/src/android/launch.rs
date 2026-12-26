@@ -28,6 +28,11 @@ pub fn focus(id: &str) {
     ask("app", id);
 }
 
+/// What the last notification of this app leads to, such as one chat.
+pub fn chat(id: &str) {
+    ask("chat", id);
+}
+
 /// Processes of other apps cannot be seen here.
 pub fn focus_process(_: &[u32]) {}
 

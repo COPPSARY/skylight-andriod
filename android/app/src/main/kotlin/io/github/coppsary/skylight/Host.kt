@@ -1,6 +1,7 @@
 package io.github.coppsary.skylight
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -78,7 +79,9 @@ object Host {
             "hours" -> return if (DateFormat.is24HourFormat(app)) "24" else "12"
             "label" -> return label(with)
             "web" -> open(Intent(Intent.ACTION_VIEW, Uri.parse(with)))
+            "locked" -> return if (locked()) "yes" else ""
             "shade" -> return if (overCamera?.shade() == true) "yes" else ""
+            "chat" -> main.post { if (listener?.follow(with) != true) app.packageManager.getLaunchIntentForPackage(with)?.let(::open) }
             "hang up" -> main.post { listener?.hangUp() }
             "app" -> app.packageManager.getLaunchIntentForPackage(with)?.let(::open)
             "place" -> open(Intent(when (with) {
@@ -101,6 +104,12 @@ object Host {
             "export" -> return export(File(with))
         }
         return ""
+    }
+
+    /** Whoever holds the device has not unlocked it. */
+    fun locked(): Boolean {
+        val keys = app.service<KeyguardManager>(Context.KEYGUARD_SERVICE)
+        return if (Build.VERSION.SDK_INT >= 22) keys.isDeviceLocked else keys.isKeyguardLocked && keys.isKeyguardSecure
     }
 
     private const val OWN = "Skylight"
