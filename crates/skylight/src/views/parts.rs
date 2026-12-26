@@ -209,8 +209,14 @@ impl Bars {
 
     pub fn set(&self, ui: &Ui, levels: &[f32; BANDS]) -> Result<()> {
         for (bar, level) in self.bars.iter().zip(levels) {
-            let a = ui.c.CreateVector2KeyFrameAnimation()?;
             let height = BAR + (BARS.1 - BAR) * level;
+            // Thirty steps a second are enough. In between, a phone would have to
+            // draw the whole island again.
+            if cfg!(target_os = "android") {
+                bar.SetSize(Vector2 { x: BAR * ui.scale, y: height * ui.scale })?;
+                continue;
+            }
+            let a = ui.c.CreateVector2KeyFrameAnimation()?;
             a.InsertKeyFrame(1.0, Vector2 { x: BAR * ui.scale, y: height * ui.scale })?;
             a.SetDuration(ms(60))?;
             bar.StartAnimation(&"Size".into(), &a)?;

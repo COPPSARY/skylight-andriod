@@ -15,10 +15,10 @@ use windows::Foundation::Numerics::{Vector2, Vector3};
 use windows::UI::Composition::*;
 
 /// Flakes that lie in the pile until it is shaken.
-const FLAKES: usize = 84;
+const FLAKES: usize = if cfg!(target_os = "android") { 48 } else { 84 };
 /// Room for each of those that keep falling, in square DIPs, and the most of them.
-const ROOM: f32 = 3400.0;
-const MOST: usize = 44;
+const ROOM: f32 = if cfg!(target_os = "android") { 5200.0 } else { 3400.0 };
+const MOST: usize = if cfg!(target_os = "android") { 22 } else { 44 };
 /// Sides of the drawn flakes, which are shown at this size or smaller.
 const DOT: f32 = 6.0;
 const STAR: f32 = 13.0;

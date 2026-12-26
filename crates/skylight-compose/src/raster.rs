@@ -350,6 +350,11 @@ fn sprite(o: &Obj, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, opacity: f
             if unseen(rect.and_then(|r| r.transform(t)), clip, to) {
                 return;
             }
+            if let Some(on) = rect.filter(|_| brush.kind == Kind::GradientBrush).and_then(|r| r.transform(t)) {
+                if falling(&brush, opacity, (w, h), to, t, on, clip) {
+                    return;
+                }
+            }
             if let (Some(rect), Some(ink)) = (rect, ink(&brush, opacity, (w, h))) {
                 to.fill_rect(rect, &ink, t, mask);
             }
@@ -433,10 +438,13 @@ fn put(
     if unseen(all.and_then(|r| r.transform(t)), clip, to) {
         return;
     }
-    let mask = clip.map(|c| &c.mask);
-    let paint = PixmapPaint { opacity, blend_mode: BlendMode::SourceOver, quality: FilterQuality::Bilinear };
     // Cropped pictures must not spill out of their box.
     let cropped = stretch == CompositionStretch::UniformToFill && (pw * sx > w + 0.5 || ph * sy > h + 0.5);
+    if !cropped && t.sx == 1.0 && t.sy == 1.0 && t.kx == 0.0 && t.ky == 0.0 {
+        return copy(to, picture, (t.tx as i32, t.ty as i32), opacity, clip);
+    }
+    let mask = clip.map(|c| &c.mask);
+    let paint = PixmapPaint { opacity, blend_mode: BlendMode::SourceOver, quality: FilterQuality::Bilinear };
     let own;
     let mask = if cropped && mask.is_none() {
         own = rounded(0.0, 0.0, pw, ph, 0.0, 0.0).and_then(|p| narrowed(None, &p, t, (to.width(), to.height())));
@@ -445,6 +453,119 @@ fn put(
         mask
     };
     to.draw_pixmap(0, 0, picture.as_ref(), &paint, t, mask);
+}
+
+/// Four premultiplied pixels over four others, each value of the source times
+/// that of `many`. Written so that the compiler does all of them at once.
+fn over(d: &mut [u8; 16], s: &[u8; 16], many: &[u8; 16]) {
+    let part = |v: u16| {
+        let v = v + 128;
+        (v + (v >> 8)) >> 8
+    };
+    let c: [u16; 16] = std::array::from_fn(|i| part(u16::from(s[i]) * u16::from(many[i])));
+    let left: [u16; 16] = std::array::from_fn(|i| 255 - c[i | 3]);
+    *d = std::array::from_fn(|i| (c[i] + part(u16::from(d[i]) * left[i])).min(255) as u8);
+}
+
+/// The part of a mask that belongs to pixel `i` and the `n - 1` after it.
+fn masked(mask: &[u8], i: usize, n: usize, alpha: u8) -> [u8; 16] {
+    let mut many = [0; 16];
+    for (four, m) in many.chunks_exact_mut(4).zip(&mask[i..i + n]) {
+        four.fill(if alpha == 255 { *m } else { ((u32::from(*m) * u32::from(alpha) + 127) / 255) as u8 });
+    }
+    many
+}
+
+/// A picture on whole pixels and at its own size, which needs no sampling.
+fn copy(to: &mut Pixmap, from: &Pixmap, (x, y): (i32, i32), opacity: f32, clip: Option<&Clip>) {
+    let (tw, th, fw, fh) = (to.width() as i32, to.height() as i32, from.width() as i32, from.height() as i32);
+    let seen = clip.map_or([0, 0, tw, th], |c| {
+        let [left, top, right, bottom] = c.bounds;
+        [left.floor() as i32, top.floor() as i32, right.ceil() as i32, bottom.ceil() as i32]
+    });
+    let (x0, y0) = (x.max(0).max(seen[0]), y.max(0).max(seen[1]));
+    let (x1, y1) = ((x + fw).min(tw).min(seen[2]), (y + fh).min(th).min(seen[3]));
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let alpha = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let long = (x1 - x0) as usize;
+    let mask = clip.map(|c| c.mask.data());
+    for row in y0..y1 {
+        let s = &from.data()[((row - y) * fw + x0 - x) as usize * 4..][..long * 4];
+        let at = (row * tw + x0) as usize;
+        let d = &mut to.data_mut()[at * 4..][..long * 4];
+        for i in (0..long).step_by(4) {
+            let n = (long - i).min(4);
+            let (mut sp, mut dp) = ([0; 16], [0; 16]);
+            sp[..n * 4].copy_from_slice(&s[i * 4..(i + n) * 4]);
+            if u128::from_ne_bytes(sp) == 0 {
+                continue;
+            }
+            let many = mask.map_or([alpha; 16], |m| masked(&m[at..at + long], i, n, alpha));
+            dp[..n * 4].copy_from_slice(&d[i * 4..(i + n) * 4]);
+            over(&mut dp, &sp, &many);
+            d[i * 4..(i + n) * 4].copy_from_slice(&dp[..n * 4]);
+        }
+    }
+}
+
+/// A box whose colour changes only from top to bottom has one colour for each
+/// row. False if it is another kind of gradient, or its sides are not on whole
+/// pixels where that would show.
+fn falling(brush: &Obj, opacity: f32, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, on: Rect, clip: Option<&Clip>) -> bool {
+    let (a, b) = (brush.get("Start"), brush.get("End"));
+    let (tall, wide) = if brush.absolute.get() { (1.0, 1.0) } else { (h, w) };
+    let (from, until) = (a[1] * tall, b[1] * tall);
+    if t.kx != 0.0 || t.ky != 0.0 || t.sx <= 0.0 || t.sy <= 0.0 || ((a[0] - b[0]) * wide).abs() > 1e-3 || (until - from).abs() < 1e-3 {
+        return false;
+    }
+    let mut stops: Vec<(f32, [f32; 4])> = brush.shapes.borrow().iter().map(|s| (s.one("Offset"), s.get("Color"))).collect();
+    stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (Some(first), Some(last)) = (stops.first().copied(), stops.last().copied()) else { return false };
+    let (tw, th) = (to.width() as i32, to.height() as i32);
+    let seen = clip.map_or([0.0, 0.0, tw as f32, th as f32], |c| c.bounds);
+    let (left, right) = (on.left().max(seen[0].floor()).max(0.0), on.right().min(seen[2].ceil()).min(tw as f32));
+    let (top, bottom) = (on.top().max(seen[1].floor()).max(0.0), on.bottom().min(seen[3].ceil()).min(th as f32));
+    if right <= left || bottom <= top {
+        return true;
+    }
+    if (left - left.round()).abs() > 0.01 && clip.is_none() || (right - right.round()).abs() > 0.01 && clip.is_none() {
+        return false;
+    }
+    let (x0, long) = (left.floor() as i32, (right.ceil() - left.floor()) as usize);
+    let mask = clip.map(|c| c.mask.data());
+    for row in top.floor() as i32..bottom.ceil() as i32 {
+        let share = (bottom.min(row as f32 + 1.0) - top.max(row as f32)).clamp(0.0, 1.0);
+        let at = ((row as f32 + 0.5 - t.ty) / t.sy - from) / (until - from);
+        let c = match stops.iter().position(|s| s.0 >= at) {
+            Some(0) => first.1,
+            None => last.1,
+            Some(i) => {
+                let (p, q) = (stops[i - 1], stops[i]);
+                let k = (at - p.0) / (q.0 - p.0).max(1e-6);
+                std::array::from_fn(|j| p.1[j] + (q.1[j] - p.1[j]) * k)
+            }
+        };
+        let alpha = (c[3] * opacity).clamp(0.0, 1.0) * share;
+        let one = |v: f32| (v.clamp(0.0, 1.0) * alpha * 255.0).round() as u8;
+        let one = [one(c[0]), one(c[1]), one(c[2]), one(1.0)];
+        if one[3] == 0 {
+            continue;
+        }
+        let sp: [u8; 16] = std::array::from_fn(|i| one[i % 4]);
+        let start = (row * tw + x0) as usize;
+        let d = &mut to.data_mut()[start * 4..][..long * 4];
+        for i in (0..long).step_by(4) {
+            let n = (long - i).min(4);
+            let many = mask.map_or([255; 16], |m| masked(&m[start..start + long], i, n, 255));
+            let mut dp = [0; 16];
+            dp[..n * 4].copy_from_slice(&d[i * 4..(i + n) * 4]);
+            over(&mut dp, &sp, &many);
+            d[i * 4..(i + n) * 4].copy_from_slice(&dp[..n * 4]);
+        }
+    }
+    true
 }
 
 /// Radius of each box blur for a Gaussian of `sigma`.
@@ -730,6 +851,33 @@ mod tests {
         for x in 0..w {
             assert_eq!(at(x, h / 2), at(w - 1 - x, h / 2), "{x}");
             assert!(at(x, h / 2).abs_diff(at(h / 2, x)) <= 1, "{x}");
+        }
+    }
+
+    #[test]
+    fn a_picture_at_its_own_size_is_only_copied() {
+        let mut from = Pixmap::new(7, 5).unwrap();
+        for (i, p) in from.data_mut().chunks_exact_mut(4).enumerate() {
+            let a = (i * 37 % 256) as u8;
+            p.copy_from_slice(&[a / 2, a / 3, a, a]);
+        }
+        for (at, opacity) in [((3, 2), 1.0), ((-2, -1), 0.4), ((9, 8), 0.7), ((40, 0), 1.0)] {
+            let mut to = Pixmap::new(12, 10).unwrap();
+            to.fill(Color::from_rgba8(200, 30, 60, 220));
+            let mut same = to.clone();
+            copy(&mut to, &from, at, opacity, None);
+            for (i, d) in same.data_mut().chunks_exact_mut(4).enumerate() {
+                let (x, y) = (i as i32 % 12 - at.0, i as i32 / 12 - at.1);
+                if (0..7).contains(&x) && (0..5).contains(&y) {
+                    let s = &from.data()[(y * 7 + x) as usize * 4..][..4];
+                    let left = 1.0 - f32::from(s[3]) / 255.0 * opacity;
+                    for c in 0..4 {
+                        d[c] = (f32::from(s[c]) * opacity + f32::from(d[c]) * left).round() as u8;
+                    }
+                }
+            }
+            let off = to.data().iter().zip(same.data()).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(off <= Some(2), "{at:?} {opacity} {off:?}");
         }
     }
 }
