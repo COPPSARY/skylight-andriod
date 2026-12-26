@@ -403,7 +403,7 @@ impl Menu {
         }
         let middle = y + ROW / 2.0;
         let quit = row.pick == Some(Pick::Quit);
-        let ink = if quit { c.color(RED, 1.0)? } else { c.white(if row.pick.is_some() { 1.0 } else { 0.5 })? };
+        let ink = if quit { c.color(crate::theme::alarm(RED), 1.0)? } else { c.white(if row.pick.is_some() { 1.0 } else { 0.5 })? };
         let w = width - PAD * 2.0 - if row.end == End::Nothing { 0.0 } else { 60.0 };
         let high = if row.note.is_empty() { ROW } else { 26.0 };
         c.text.draw(c.dc, &row.label, style(15.0, 500.0, Align::Left), (PAD, y, w, high), &ink)?;

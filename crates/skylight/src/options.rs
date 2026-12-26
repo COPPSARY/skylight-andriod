@@ -1977,6 +1977,7 @@ impl App {
         set_cute(saved.ribbon);
         set_angel(saved.angel);
         set_accent(saved.line);
+        crate::theme::set_body(saved.tint);
         // This one is only read when something is drawn.
         set_busy(theme.tree || theme.back == Back::Picture);
         let glass = theme.back == Back::Glass;

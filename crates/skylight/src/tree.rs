@@ -112,6 +112,8 @@ pub struct Tree {
     lit: [Vec<SpriteVisual>; 2],
     /// Whether the island is open, once that is known.
     open: Option<bool>,
+    /// Whether the trees have a place where they cover nothing.
+    woods: bool,
 }
 
 impl Tree {
@@ -160,11 +162,16 @@ impl Tree {
             }
         }
         wood.SetOpacity(0.0)?;
-        Ok(Self { root, top, floor, string: string_, wood, lit, open: None })
+        Ok(Self { root, top, floor, string: string_, wood, lit, open: None, woods: true })
     }
 
     /// The trees grow when the island opens.
-    pub fn fit(&mut self, ui: &Ui, open: bool) -> Result<()> {
+    pub fn fit(&mut self, ui: &Ui, open: bool, woods: bool) -> Result<()> {
+        let other = std::mem::replace(&mut self.woods, woods) != woods;
+        if other || self.open != Some(open) {
+            let seen = open && woods;
+            ui.ease(&self.wood, "Opacity", if seen { FAINT } else { 0.0 }, if seen { 260 } else { 120 })?;
+        }
         if self.open == Some(open) {
             return Ok(());
         }
@@ -177,7 +184,6 @@ impl Tree {
                 ui.spring_v3(v, "Scale", zoom(to))?;
             }
         }
-        ui.ease(&self.wood, "Opacity", if open { FAINT } else { 0.0 }, if open { 260 } else { 120 })?;
         self.twinkle(ui, open && ui.motion)
     }
 

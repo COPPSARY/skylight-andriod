@@ -460,7 +460,7 @@ impl StatusView {
                 return thumb(c, TOP, h, self.long, self.read, w);
             }
             let plain = look.tint == GREY || look.tint == crate::theme::ink();
-            let under = c.color(if plain { crate::theme::ink() } else { look.tint }, if plain { 0.55 } else { 1.0 })?;
+            let under = c.color(if plain { crate::theme::ink() } else { crate::theme::alarm(look.tint) }, if plain { 0.55 } else { 1.0 })?;
             let small = style(13.5, 520.0, Align::Left);
             // Only an app says more than fits on one line.
             let long = c.text.width(&look.note, small)? > room - x;

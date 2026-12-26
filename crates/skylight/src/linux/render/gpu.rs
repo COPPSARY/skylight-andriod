@@ -206,6 +206,8 @@ impl Canvas<'_> {
         self.dc.pixels.borrow_mut().fill(Color::from_rgba(r, g, b, 1.0).unwrap_or(Color::BLACK));
     }
     pub fn white(&self, a: f32) -> Result<Brush> {
+        // What is said more quietly still has to be read, on a coloured island too.
+        let a = if cfg!(target_os = "android") && (0.38..0.65).contains(&a) { a + 0.17 } else { a };
         self.color(crate::theme::ink(), a)
     }
     /// A spot of colour that fades out towards `radius`.

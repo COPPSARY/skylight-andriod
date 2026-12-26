@@ -180,6 +180,19 @@ pub fn set_accent([r, g, b]: [u8; 3]) {
     ACCENT.store(u32::from_be_bytes([0, r, g, b]), Relaxed);
 }
 
+/// The island is red itself, on which red cannot be read.
+static RED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_body([r, g, b]: [u8; 3]) {
+    RED.store(r > 60 && r / 2 > g.max(b), Relaxed);
+}
+
+/// The colour for a warning, or a lighter one where that is needed.
+pub fn alarm(of: (f32, f32, f32)) -> (f32, f32, f32) {
+    let red = of.0 > 0.8 && of.1 < 0.5 && of.2 < 0.5;
+    if red && RED.load(Relaxed) { (1.0, 0.71, 0.67) } else { of }
+}
+
 pub fn set_paper(on: bool) {
     ON_PAPER.store(on, Relaxed);
 }

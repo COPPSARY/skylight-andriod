@@ -6,7 +6,7 @@ use crate::island::pet::{Errand, Mind, Why};
 use crate::island::pull::{self, Bend, Pull, Step};
 use crate::island::state::{Edge, Kind, State, View};
 use crate::settings::Settings;
-use crate::shape::Shape;
+use crate::shape::{Room, Shape};
 use crate::sources::levels::Levels;
 use crate::sources::voice::Trouble;
 use crate::sources::{self, ai, behind, github, lyrics, media, memory, notices, plugins, power, store, Event, Pane};
@@ -105,6 +105,8 @@ const SIDE: f32 = 310.0;
 /// two.
 const WING_ALONE: f32 = 44.0;
 const WING: f32 = 72.0;
+/// Room for the dots at the bottom of an open card.
+const DOTS: (f32, f32) = (150.0, 8.0);
 /// Air above and below the line between its two sides.
 const SEAM_GAP: f32 = 14.0;
 /// Corners of a bar beside a camera, like the camera's own.
@@ -579,6 +581,7 @@ impl App {
         crate::theme::set_cute(config.theme.ribbon);
         crate::theme::set_angel(config.theme.angel);
         crate::theme::set_accent(config.theme.line);
+        crate::theme::set_body(config.theme.tint);
         let ui = Ui::new(compositor, windows.scale, moves(&config), font(&config))?;
         let (screen, picture) = (ui.c.CreateSurfaceBrush()?, ui.c.CreateSurfaceBrush()?);
         screen.SetStretch(CompositionStretch::Fill)?;
@@ -1136,6 +1139,13 @@ impl App {
         self.main.seal(&self.ui, !matches!(view, View::Expanded(_)))?;
         self.bubble.seal(&self.ui, true)?;
 
+        // Decorations lie behind the text, and only the player has a gap for them.
+        self.main.leave(match view {
+            View::Expanded(Kind::Music) if self.state.wanted() => Room::All,
+            View::Expanded(_) if self.state.wanted() => Room::Little,
+            View::Expanded(_) => Room::None,
+            _ => Room::All,
+        });
         self.main.morph(&self.ui, drawn)?;
         let middle = CANVAS.0 / 2.0;
         self.main.slide(&self.ui, middle + shift)?;

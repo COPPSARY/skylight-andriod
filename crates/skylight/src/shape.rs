@@ -71,6 +71,19 @@ pub struct Shape {
     /// What the edge of the glass was last drawn for.
     #[cfg(windows)]
     polished: Option<lens::Body>,
+    /// What the content leaves for decorations.
+    room: Room,
+}
+
+/// Where decorations may be, as they lie behind what is written.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Room {
+    /// Everywhere: closed, or a card with a gap for them.
+    All,
+    /// There is text all over, so no trees and only a little snow.
+    Little,
+    /// Something to read at a glance.
+    None,
 }
 
 /// What lies under the colour, if anything does.
@@ -202,6 +215,7 @@ impl Shape {
             low: 0.0, aside: 0.0, corners: (42.0, 42.0), camera: None, sealed: false, rest: size, center,
             #[cfg(windows)]
             polished: None,
+            room: Room::All,
         };
 
         // Everything follows the animated values every frame.
@@ -371,9 +385,9 @@ impl Shape {
 
     /// Tells the snow and the trees what they are in.
     fn fall(&mut self, ui: &Ui) -> Result<()> {
-        let (size, open) = (self.rest, !self.sealed);
+        let (size, open, room) = (self.rest, !self.sealed, self.room);
         if let Some(tree) = self.paint.as_mut().and_then(|p| p.tree.as_mut()) {
-            tree.fit(ui, open)?;
+            tree.fit(ui, open, room == Room::All)?;
         }
         if let Some(ribbon) = self.paint.as_mut().and_then(|p| p.ribbon.as_mut()) {
             ribbon.fit(ui, open)?;
@@ -381,7 +395,15 @@ impl Shape {
         if let Some(angel) = self.paint.as_mut().and_then(|p| p.angel.as_mut()) {
             angel.fit(ui, open)?;
         }
-        self.snow().map_or(Ok(()), |s| s.fit(ui, size, open))
+        self.snow().map_or(Ok(()), |s| {
+            s.fade(ui, match room { Room::All => 1.0, Room::Little => 0.35, Room::None => 0.0 })?;
+            s.fit(ui, size, open)
+        })
+    }
+
+    /// Says what the content leaves for decorations. Counts from the next `morph`.
+    pub fn leave(&mut self, room: Room) {
+        self.room = room;
     }
 
     fn snow(&mut self) -> Option<&mut Snow> {

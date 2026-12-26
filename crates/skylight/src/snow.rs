@@ -380,6 +380,11 @@ impl Snow {
         self.toss(ui, Shake { push: push.clamp(-1.0, 1.0), force: force.clamp(0.0, 1.0) }, low)
     }
 
+    /// How well it can be seen, from 0 to 1, as there may be text in front of it.
+    pub fn fade(&self, ui: &Ui, to: f32) -> Result<()> {
+        ui.ease(&self.root, "Opacity", to, 260)
+    }
+
     /// Lets it snow all the time, if the island is open.
     fn snow(&mut self, ui: &Ui) -> Result<()> {
         let c = &ui.c;

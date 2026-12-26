@@ -756,7 +756,7 @@ fn draw_task(c: &Canvas, task: &Task, waits: bool, clock: Option<Stamp>, width: 
     c.text.draw(c.dc, &task.text, style(13.5, 520.0, Align::Left), area, &ink)?;
     if let Some((due, now)) = due {
         let late = !task.done && due.next().is_none_or(|at| at <= now);
-        let ink = if late { c.color(RED, 1.0)? } else { c.white(0.5)? };
+        let ink = if late { c.color(crate::theme::alarm(RED), 1.0)? } else { c.white(0.5)? };
         c.text.draw(c.dc, &when, WHEN, (TEXT_X + room + 8.0, y - 9.0, time, 18.0), &ink)?;
     }
     let (tint, alpha) = if due.is_some() { (ORANGE, 1.0) } else { (crate::theme::ink(), 0.25) };
