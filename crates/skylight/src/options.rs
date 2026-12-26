@@ -78,6 +78,9 @@ fn talk_items(
     if let Some(step) = step.filter(|s| s.messages() || *stage != Stage::On) {
         return vec![Item::Guide(Box::new(guide::shown(step, gone, stage, warn)))];
     }
+    if cfg!(target_os = "android") {
+        return vec![Item::Head(""), Item::Row(switch(tr("Show calls"), calls, Pick::Calls))];
+    }
     let chat = sources::voice::name();
     let (note, button) = stage.say();
     let note = match stage {
@@ -256,6 +259,7 @@ impl App {
                 rows
             }
             // In the window it looks different.
+            Page::Talk if cfg!(target_os = "android") => vec![switch(tr("Show calls"), c.calls, Pick::Calls)],
             Page::Talk => {
                 let stage = self.stage();
                 let note = if stage == Stage::Offer { tr("Not connected").into() } else { stage.say().0 };
@@ -299,6 +303,7 @@ impl App {
             self.listing(),
             more(tr("Themes"), Page::Look),
             more(tr("Music"), Page::Music),
+            #[cfg(not(target_os = "android"))]
             more(tr("AI tools"), Page::Ai),
             more(tr("Notifications"), Page::System),
             more(tr("Calls"), Page::Talk),
@@ -534,7 +539,7 @@ impl App {
                 }
                 // Split, it is always the wide bar.
                 if !(camera && c.notch_split) {
-                    items.push(on(tr("Wide bar"), c.wide, Pick::Wide, tr("Music and AI usage side by side")));
+                    items.push(on(tr("Wide bar"), c.wide, Pick::Wide, if cfg!(target_os = "android") { "" } else { tr("Music and AI usage side by side") }));
                 }
             }
             Page::Showing => {
@@ -578,6 +583,7 @@ impl App {
                     if c.visits {
                         items.push(slide(tr("About every"), tr(" min"), (5, 120), c.visit_minutes.min(120), Slide::Visits));
                     }
+                    #[cfg(not(target_os = "android"))]
                     items.push(on(tr("Comes when an AI tool is done"), c.visit_done, Pick::VisitDone, tr("Right after the card about it")));
                     // A Mac lets no app see the notifications of others.
                     if !cfg!(target_os = "macos") {
@@ -665,7 +671,7 @@ impl App {
                 let note = if broken { tr("Cannot read or write {path}") } else if cfg!(target_os = "android") { tr("On this device only") } else { tr("In {path}") };
                 items.push(on(tr("Save pinned ones"), c.clip_save, Pick::ClipSave, &fill(note, &[("path", &folder.display())])));
                 items.push(Item::Row(Row::new(tr("Clear everything"), End::Nothing, Pick::ClipClear).note(tr("Also pinned and saved ones").into())));
-                items.push(Item::Hint(tr("The rest is only in memory, and gone when Skylight closes. What a password manager marks as secret is left out. Nothing is sent anywhere").into()));
+                items.push(Item::Hint(if cfg!(target_os = "android") { "The rest is gone when Skylight closes. Nothing is sent anywhere" } else { tr("The rest is only in memory, and gone when Skylight closes. What a password manager marks as secret is left out. Nothing is sent anywhere") }.into()));
             }
             Page::Plugins => {
                 let plain = |label: &str, note: &str| Item::Row(Row { label: label.into(), note: note.into(), end: End::Nothing, pick: None });
@@ -732,8 +738,9 @@ impl App {
                 };
                 items.push(on(tr("Time"), c.bar_clock, Pick::BarClock, room));
                 items.push(on(tr("Date"), c.bar_date, Pick::BarDate, tr("The weekday and the day")));
-                items.push(on(tr("Battery"), c.bar_battery, Pick::BarBattery, tr("On a computer that has one")));
+                items.push(on(tr("Battery"), c.bar_battery, Pick::BarBattery, if cfg!(target_os = "android") { "" } else { tr("On a computer that has one") }));
                 items.push(on(tr("Tasks left"), c.bar_tasks, Pick::BarTasks, tr("Needs the to-do list")));
+                #[cfg(not(target_os = "android"))]
                 items.push(on(tr("AI tools"), c.bar_ai, Pick::BarAi, tr("Usage and work in progress. Requests still pop up")));
                 items.push(Item::Head(tr("Your icon")));
                 let picture = std::path::Path::new(&c.bar_icon).is_absolute();
@@ -791,6 +798,7 @@ impl App {
                 }
                 items.push(Item::Head(""));
                 items.push(Item::Row(self.version_row()));
+                #[cfg(not(target_os = "android"))]
                 items.push(on(tr("Check for updates"), c.updates, Pick::Updates, tr("Asks GitHub once a day. Installs nothing without your click")));
                 items.push(Item::Row(Row::new(tr("Support Skylight"), End::More, Pick::Sponsor)));
                 items.push(Item::Row(Row::new(tr("Quit Skylight"), End::Nothing, Pick::Quit)));

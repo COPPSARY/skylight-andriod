@@ -25,7 +25,7 @@ pub(super) const FONTS: [(&str, Option<&str>); 5] = [
     ("Serif", Some("Noto Serif")),
     ("Mono", Some("Droid Sans Mono")),
 ];
-pub(super) const STARTUP: &str = "Start with the phone";
+pub(super) const STARTUP: &str = "Start with the device";
 pub(super) const LIKE_SYSTEM: &str = "Like the system";
 pub(super) const UNANIMATED: &str = "Animations are switched off in the system settings";
 /// Frames without a change before looking less often.

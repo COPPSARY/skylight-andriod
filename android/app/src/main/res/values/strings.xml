@@ -3,6 +3,6 @@
     <string name="app_name">Skylight Android</string>
     <string name="fit">Fit the island</string>
     <string name="settings">Skylight settings</string>
-    <string name="over_camera">Skylight over the camera</string>
+    <string name="over_camera">Skylight Android</string>
     <string name="over_camera_about">Lets the island sit in the status bar, around the camera. Android also tells Skylight which app you open, so that the island can hide while you use it. That stays on the device. Skylight cannot read the screen, and does nothing in other apps.</string>
 </resources>

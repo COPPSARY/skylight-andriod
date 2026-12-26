@@ -20,7 +20,8 @@ pub(super) struct Updates {
 impl App {
     /// Once a minute, so the first look is a minute after the start.
     pub(super) fn look_for_updates(&mut self) -> Result<()> {
-        if !self.config.updates || matches!(self.updates.state, Found::Loading(_)) {
+        // There are none to find: the page has those for computers.
+        if cfg!(target_os = "android") || !self.config.updates || matches!(self.updates.state, Found::Loading(_)) {
             return Ok(());
         }
         if self.updates.next.is_none() {
@@ -134,6 +135,9 @@ impl App {
     pub(super) fn version_row(&self) -> Row {
         let check = tr("Check now");
         let named = |text: &'static str, v: Version| fill(tr(text), &[("", &v)]);
+        if cfg!(target_os = "android") {
+            return Row { label: named("Version {}", Version::own()), note: String::new(), end: End::Nothing, pick: None };
+        }
         let (note, button) = match self.updates.state {
             Found::Unknown => (String::new(), check),
             Found::Asking => (tr("Looking for a newer one").into(), ""),

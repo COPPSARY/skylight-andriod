@@ -196,7 +196,7 @@ fn found(typed: &str, tab: &str, items: Vec<Item>) -> (u32, Vec<Item>) {
 /// come first.
 pub fn results(typed: &str, items: impl Fn(Page) -> Vec<Item>) -> Vec<Item> {
     let mut pages = vec![];
-    for s in &SECTIONS {
+    for s in SECTIONS {
         for (page, tab) in s.tabs {
             // What the store lists is not there before that page opens.
             let items = if *page == Page::Store { vec![] } else { items(*page) };

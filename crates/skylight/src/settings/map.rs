@@ -10,7 +10,7 @@ pub(super) struct Section {
     pub tabs: &'static [(Page, &'static str)],
 }
 
-pub(super) const SECTIONS: [Section; 8] = [
+pub(super) const SECTIONS: &[Section] = &[
     Section {
         name: "Look", icon: &icons::DROP, tint: (0.35, 0.34, 0.84),
         tabs: &[(Page::Look, "Themes"), (Page::Colours, "Colours"), (Page::Extras, "Extras")],
@@ -21,8 +21,14 @@ pub(super) const SECTIONS: [Section; 8] = [
     },
     Section {
         name: "Notifications", icon: &icons::BELL, tint: (1.0, 0.27, 0.23),
-        tabs: &[(Page::Notices, "Apps"), (Page::System, "System")],
+        tabs: if cfg!(target_os = "android") {
+            &[(Page::Notices, "Apps"), (Page::Talk, "Calls"), (Page::System, "System")]
+        } else {
+            &[(Page::Notices, "Apps"), (Page::System, "System")]
+        },
     },
+    // All of these are programs on a computer.
+    #[cfg(not(target_os = "android"))]
     Section {
         name: "Connections", icon: &icons::PLUG, tint: (0.19, 0.72, 0.35),
         tabs: &[(Page::Talk, "Chat"), (Page::Ai, "AI tools")],
@@ -32,6 +38,8 @@ pub(super) const SECTIONS: [Section; 8] = [
         tabs: &[(Page::Music, "Music"), (Page::Focus, "Focus"), (Page::Todo, "To-do"), (Page::Calendar, "Calendar"), (Page::Clips, "Clipboard")],
     },
     Section { name: "Pet", icon: &icons::PAW, tint: (0.93, 0.36, 0.6), tabs: &[(Page::Pet, "Pet")] },
+    // They start programs, which a phone does not let an app do.
+    #[cfg(not(target_os = "android"))]
     Section {
         name: "Plugins", icon: &icons::BOLT, tint: (0.55, 0.36, 0.9),
         tabs: &[(Page::Plugins, "Installed"), (Page::Store, "Browse")],
@@ -86,13 +94,13 @@ mod tests {
             assert!(SECTIONS[section(*page)].tabs.iter().any(|t| t.0 == *page));
         }
         // All but the quick menu, the search, and the studio with its editor.
-        assert_eq!(all.len(), if cfg!(target_os = "android") { 20 } else { 21 });
+        assert_eq!(all.len(), if cfg!(target_os = "android") { 17 } else { 21 });
         assert!(SIDE_Y + SECTIONS.len() as f32 * TAB < high());
     }
 
     #[test]
     fn tabs_leave_room_for_the_title() {
-        for s in &SECTIONS {
+        for s in SECTIONS {
             let areas = tab_areas(s.tabs[0].0);
             assert!(areas.first().is_none_or(|a| a.0 >= X + units(s.name) * 13.0), "{}", s.name);
             assert!(areas.windows(2).all(|a| (a[0].0 + a[0].2 - a[1].0).abs() < 0.01));
