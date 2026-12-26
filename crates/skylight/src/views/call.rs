@@ -30,6 +30,11 @@ pub const ICON: f32 = 42.0;
 const TOP: f32 = 18.0;
 /// Mute button: x, y, width, height.
 const MUTE: (f32, f32, f32, f32) = (PAD, 82.0, 150.0, 38.0);
+/// The app for it runs on a computer.
+const CONNECTS: bool = !cfg!(target_os = "android");
+/// Ends the call, where the system lets an app do that.
+#[cfg(target_os = "android")]
+const END: (f32, f32, f32, f32) = (MUTE.0 + MUTE.2 + 12.0, MUTE.1, 150.0, MUTE.3);
 const LOUD: (f32, f32) = (196.0, 6.0);
 const LOUD_Y: f32 = MUTE.1 + MUTE.3 / 2.0;
 type Rgb = (f32, f32, f32);
@@ -48,6 +53,8 @@ pub struct Call {
     form: Form,
     /// Mute and connect.
     keys: [Bead; 2],
+    #[cfg(target_os = "android")]
+    end: Bead,
     from: f32,
     card: Layer,
     pill: Layer,
@@ -69,7 +76,7 @@ impl Call {
         let mut me = Self {
             wide_card: W,
             mic: Mic::of(&data.path),
-            offer: voice::is(&data.path) && stage != Stage::On,
+            offer: CONNECTS && voice::is(&data.path) && stage != Stage::On,
             stage: Stage::On,
             wide: 0.0,
             pick: None,
@@ -78,6 +85,8 @@ impl Call {
             grab: false,
             form: Form::Hidden,
             keys: [Bead::button(ui, &on)?, Bead::button(ui, &on)?],
+            #[cfg(target_os = "android")]
+            end: Bead::button(ui, &on)?,
             from: left(W),
             card,
             pill: ui.layer((COMPACT, PILL), |_| Ok(()))?,
@@ -114,7 +123,7 @@ impl Call {
         if stage == self.stage {
             return Ok(());
         }
-        self.offer = voice::is(&self.data.path) && stage != Stage::On;
+        self.offer = CONNECTS && voice::is(&self.data.path) && stage != Stage::On;
         self.stage = stage;
         self.wide = ui.text.width(&self.stage.say().1.text, style(14.0, 640.0, Align::Center))? + 34.0;
         self.draw(ui)
@@ -146,6 +155,15 @@ impl Call {
 
     /// Mute, and what to do about connecting.
     fn draw_keys(&mut self, ui: &Ui, muted: bool) -> Result<()> {
+        #[cfg(target_os = "android")]
+        if self.data.ends {
+            self.end.write(ui, self.from, END, |c| {
+                c.pill((0.0, 0.0, END.2, END.3), &c.color((0.85, 0.16, 0.14), 1.0)?);
+                c.text.draw(c.dc, "Hang up", style(15.0, 620.0, Align::Center), (0.0, 0.0, END.2, END.3), &c.color((1.0, 1.0, 1.0), 1.0)?)
+            })?;
+        } else {
+            self.end.hide()?;
+        }
         let link = self.link();
         let [mute, pick] = &mut self.keys;
         if self.mic.found() {
@@ -192,6 +210,8 @@ impl Call {
             }
             Form::Compact => self.pill.redraw(ui, |c| {
                 tinted(c, glyph, (PILL / 2.0 + 1.0, PILL / 2.0), 20.0, tint, 1.0)?;
+                #[cfg(target_os = "android")]
+                c.text.draw(c.dc, &self.data.name, style(14.0, 560.0, Align::Left), (PILL + 2.0, 0.0, COMPACT - PILL - 66.0, PILL), &c.white(1.0)?)?;
                 let area = (COMPACT - 84.0, 0.0, 70.0, PILL);
                 c.text.draw(c.dc, &time, style(14.0, 600.0, Align::Right), area, &c.color(tint, 1.0)?)
             }),
@@ -267,6 +287,10 @@ impl Activity for Call {
     }
 
     fn bead(&self) -> Option<&Bead> {
+        #[cfg(target_os = "android")]
+        if self.end.held() {
+            return Some(&self.end);
+        }
         self.keys.iter().find(|k| k.held())
     }
 
@@ -287,6 +311,12 @@ impl Activity for Call {
                     self.keys[1].press_on(ui, area)?;
                     self.pick = Some(self.stage.say().1.pick);
                 }
+                return Ok(true);
+            }
+            #[cfg(target_os = "android")]
+            if self.data.ends && (END.0..=END.0 + END.2).contains(&x) && (END.1..=END.1 + END.3).contains(&y) {
+                self.end.press_on(ui, END)?;
+                crate::bridge::ask("hang up", "");
                 return Ok(true);
             }
             let (bx, by, bw, bh) = MUTE;

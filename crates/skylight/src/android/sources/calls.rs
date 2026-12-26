@@ -26,6 +26,7 @@ pub fn told(news: &Value) {
             path: app.into(),
             pids: vec![],
             since: news["since"].as_i64().unwrap_or_else(crate::sources::ai::now),
+            ends: news["ends"].as_bool() == Some(true),
         })
     });
     post(Event::Call(call));

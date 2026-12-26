@@ -28,6 +28,9 @@ pub struct Call {
     pub pids: Vec<u32>,
     /// Unix seconds.
     pub since: i64,
+    /// It can be ended from here.
+    #[cfg(target_os = "android")]
+    pub ends: bool,
 }
 
 /// Turns repeated looks into starts and ends.

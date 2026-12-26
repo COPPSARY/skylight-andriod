@@ -79,6 +79,7 @@ object Host {
             "label" -> return label(with)
             "web" -> open(Intent(Intent.ACTION_VIEW, Uri.parse(with)))
             "shade" -> return if (overCamera?.shade() == true) "yes" else ""
+            "hang up" -> main.post { listener?.hangUp() }
             "app" -> app.packageManager.getLaunchIntentForPackage(with)?.let(::open)
             "place" -> open(Intent(when (with) {
                 "power" -> Intent.ACTION_POWER_USAGE_SUMMARY

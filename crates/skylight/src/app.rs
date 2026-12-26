@@ -450,6 +450,8 @@ pub fn run() -> Result<()> {
         if guide::pretended().is_some() {
             let found = sources::calls::running().into_iter().find(|p| sources::voice::is(&p.1));
             a.call(found.map(|(pid, path)| sources::calls::Call {
+                #[cfg(target_os = "android")]
+                ends: false,
                 name: sources::voice::name(), icon: None, path, pids: vec![pid], since: ai::now(),
             }))?;
         }

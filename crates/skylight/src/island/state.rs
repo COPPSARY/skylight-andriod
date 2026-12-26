@@ -113,7 +113,12 @@ impl State {
         }
         if self.wide {
             let (music, ai) = self.sides();
-            let bubble = self.live.iter().copied().find(|k| !matches!(k, Kind::Music | Kind::Ai));
+            let mut others = self.live.iter().copied().filter(|k| !matches!(k, Kind::Music | Kind::Ai));
+            let bubble = others.next();
+            // Alone it has the whole bar, which would be empty beside it.
+            if let Some(main) = bubble.filter(|_| cfg!(target_os = "android") && !music && !ai && !self.extra) {
+                return View::Compact { main, bubble: others.next() };
+            }
             if music || ai || bubble.is_some() || self.extra {
                 return View::Bar { music, ai, bubble };
             }
