@@ -1,0 +1,14 @@
+target/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+android/local.properties
+# The key that signs the app. Keep a copy of it somewhere safe instead.
+android/signing/
+apk/
+*.jks
+*.keystore
+key.properties
+*.apk
