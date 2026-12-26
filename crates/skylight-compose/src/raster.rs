@@ -37,10 +37,16 @@ impl crate::scene::Compositor {
 
     /// Draws `root` and everything on it over `target`.
     pub fn render(&self, root: &Visual, target: &mut Pixmap) {
+        self.render_part(root, target, (0.0, 0.0), 1.0);
+    }
+
+    /// Draws the part of `root` that starts at `from`, `zoom` times as large.
+    pub fn render_part(&self, root: &Visual, target: &mut Pixmap, from: (f32, f32), zoom: f32) {
         let (w, h) = (target.width(), target.height());
         // What the last frame did not use is let go.
         CLIPS.with_borrow_mut(|clips| clips.before = std::mem::take(&mut clips.now));
-        draw(root.obj(), target, Transform::identity(), 1.0, None, (w, h), (0.0, 0.0));
+        let place = Transform::from_row(zoom, 0.0, 0.0, zoom, -from.0 * zoom, -from.1 * zoom);
+        draw(root.obj(), target, place, 1.0, None, (w, h), (0.0, 0.0));
     }
 }
 
@@ -184,18 +190,17 @@ fn narrowed(within: Option<&Clip>, path: &Path, t: Transform, size: (u32, u32)) 
         let clip = match clips.before.remove(&key) {
             Some(clip) => clip,
             None => {
-                let mask = match within {
-                    Some(c) => {
-                        let mut mask = c.mask.clone();
-                        mask.intersect_path(path, FillRule::Winding, true, t);
-                        mask
+                let mut mask = Mask::new(size.0, size.1)?;
+                mask.fill_path(path, FillRule::Winding, true, t);
+                if let Some(c) = within {
+                    // Outside of the path it is empty already.
+                    let b = path.bounds().transform(t)?;
+                    let row = size.0 as usize;
+                    let (top, bottom) = (b.top().floor().max(0.0) as usize * row, (b.bottom().ceil().max(0.0) as usize * row).min(row * size.1 as usize));
+                    if let (Some(to), Some(by)) = (mask.data_mut().get_mut(top..bottom), c.mask.data().get(top..bottom)) {
+                        to.iter_mut().zip(by).for_each(|(a, b)| *a = ((u32::from(*a) * u32::from(*b) + 127) / 255) as u8);
                     }
-                    None => {
-                        let mut mask = Mask::new(size.0, size.1)?;
-                        mask.fill_path(path, FillRule::Winding, true, t);
-                        mask
-                    }
-                };
+                }
                 clips.made += 1;
                 let b = path.bounds().transform(t)?;
                 let outer = within.map_or([0.0, 0.0, size.0 as f32, size.1 as f32], |c| c.bounds);
@@ -207,6 +212,22 @@ fn narrowed(within: Option<&Clip>, path: &Path, t: Transform, size: (u32, u32)) 
         };
         clips.now.insert(key, clip.clone());
         Some(clip)
+    })
+}
+
+/// Whether a box, as left, top, right and bottom, lies outside of what can be seen.
+fn unseen(b: Option<Rect>, clip: Option<&Clip>, to: &Pixmap) -> bool {
+    let Some(b) = b else { return false };
+    let seen = clip.map_or([0.0, 0.0, to.width() as f32, to.height() as f32], |c| c.bounds);
+    // With some room, as edges are soft and text goes to whole pixels.
+    b.right() < seen[0] - 2.0 || b.bottom() < seen[1] - 2.0 || b.left() > seen[2] + 2.0 || b.top() > seen[3] + 2.0
+}
+
+/// Whether an upright box, clipped to, takes nothing away.
+fn needless(path: &Path, t: Transform, within: Option<&Clip>, size: (u32, u32)) -> bool {
+    let seen = within.map_or([0.0, 0.0, size.0 as f32, size.1 as f32], |c| c.bounds);
+    t.kx == 0.0 && t.ky == 0.0 && path.bounds().transform(t).is_some_and(|b| {
+        b.left() <= seen[0] && b.top() <= seen[1] && b.right() >= seen[2] && b.bottom() >= seen[3]
     })
 }
 
@@ -232,6 +253,7 @@ fn draw(
             .pre_scale(scale[0], scale[1])
             .pre_translate(-center[0], -center[1]);
     }
+    let upright = o.clip.borrow().as_ref().is_some_and(|c| c.kind == Kind::InsetClip);
     let own = o.clip.borrow().as_ref().map(|clip| match clip.kind {
         Kind::InsetClip => {
             let [left, top, right, bottom] = clip.get("Insets");
@@ -243,18 +265,19 @@ fn draw(
     let clip = match own {
         // Clipped to nothing.
         Some(None) => return,
+        Some(Some(path)) if upright && needless(&path, t, clip, size) => clip,
+        Some(Some(path)) if unseen(path.bounds().transform(t), clip, to) => return,
         Some(Some(path)) => {
             narrow = narrowed(clip, &path, t, size);
             narrow.as_deref()
         }
         None => clip,
     };
-    let mask = clip.map(|c| &c.mask);
     match o.kind {
-        Kind::Sprite => sprite(o, own_size, to, t, opacity, mask),
+        Kind::Sprite => sprite(o, own_size, to, t, opacity, clip),
         Kind::ShapeVisual => {
             for s in o.shapes.borrow().iter() {
-                shape(s, to, t, opacity, mask);
+                shape(s, to, t, opacity, clip);
             }
         }
         Kind::Layer => {
@@ -287,21 +310,25 @@ fn soft(o: &Obj, amount: f32, to: &mut Pixmap, t: Transform, opacity: f32, clip:
     let radius = box_radius(amount);
     let part = if halved(radius) { 2.0 } else { 1.0 };
     let place = Transform::from_translate(left, top);
-    let mask = clip.map(|c| &c.mask);
     let grown = margin(radius) as f32;
-    put(to, &blurred, (w, h), (w / part, h / part), grown, CompositionStretch::Fill, place, opacity, mask);
+    put(to, &blurred, (w, h), (w / part, h / part), grown, CompositionStretch::Fill, place, opacity, clip);
 }
 
-fn shape(s: &Obj, to: &mut Pixmap, t: Transform, opacity: f32, mask: Option<&Mask>) {
+fn shape(s: &Obj, to: &mut Pixmap, t: Transform, opacity: f32, clip: Option<&Clip>) {
+    let mask = clip.map(|c| &c.mask);
     let Some(geometry) = s.geometry.borrow().clone() else { return };
     let Some(path) = outline(&geometry) else { return };
-    let bounds = (path.bounds().right(), path.bounds().bottom());
+    let width = s.one("StrokeThickness");
+    let (b, more) = (path.bounds(), width.max(0.0));
+    if unseen(Rect::from_ltrb(b.left() - more, b.top() - more, b.right() + more, b.bottom() + more).and_then(|b| b.transform(t)), clip, to) {
+        return;
+    }
+    let bounds = (b.right(), b.bottom());
     if let Some(brush) = s.brush.borrow().as_ref() {
         if let Some(ink) = ink(brush, opacity, bounds) {
             to.fill_path(&path, &ink, FillRule::Winding, t, mask);
         }
     }
-    let width = s.one("StrokeThickness");
     if let Some(brush) = s.stroke.borrow().as_ref().filter(|_| width > 0.01) {
         let cap = if s.round_caps.get() { LineCap::Round } else { LineCap::Butt };
         let pen = Stroke { width, line_cap: cap, line_join: LineJoin::Round, ..Default::default() };
@@ -311,20 +338,25 @@ fn shape(s: &Obj, to: &mut Pixmap, t: Transform, opacity: f32, mask: Option<&Mas
     }
 }
 
-fn sprite(o: &Obj, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, opacity: f32, mask: Option<&Mask>) {
+fn sprite(o: &Obj, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, opacity: f32, clip: Option<&Clip>) {
+    let mask = clip.map(|c| &c.mask);
     let Some(brush) = o.brush.borrow().clone() else { return };
     if !(w > 0.0 && h > 0.0) {
         return;
     }
     match brush.kind {
         Kind::ColorBrush | Kind::GradientBrush => {
-            if let (Some(rect), Some(ink)) = (Rect::from_xywh(0.0, 0.0, w, h), ink(&brush, opacity, (w, h))) {
+            let rect = Rect::from_xywh(0.0, 0.0, w, h);
+            if unseen(rect.and_then(|r| r.transform(t)), clip, to) {
+                return;
+            }
+            if let (Some(rect), Some(ink)) = (rect, ink(&brush, opacity, (w, h))) {
                 to.fill_rect(rect, &ink, t, mask);
             }
         }
         Kind::SurfaceBrush => {
             let Some(picture) = brush.surface.borrow().clone() else { return };
-            put(to, &picture, (w, h), whole(&picture), 0.0, brush.stretch.get(), t, opacity, mask);
+            put(to, &picture, (w, h), whole(&picture), 0.0, brush.stretch.get(), t, opacity, clip);
         }
         Kind::EffectBrush => {
             let Some(source) = brush.source.borrow().clone() else { return };
@@ -340,7 +372,7 @@ fn sprite(o: &Obj, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, opacity: f
             let vivid = brush.one(COLOUR).clamp(0.0, 2.0);
             let (still, plain) = (amount < 0.25, (vivid - 1.0).abs() < 0.005);
             if still && plain {
-                return put(to, &picture, (w, h), (pw, ph), 0.0, stretch, t, opacity, mask);
+                return put(to, &picture, (w, h), (pw, ph), 0.0, stretch, t, opacity, clip);
             }
             // Amounts that lead to the same radius give the same picture.
             let radius = if still { 0 } else { box_radius(amount) };
@@ -365,7 +397,7 @@ fn sprite(o: &Obj, (w, h): (f32, f32), to: &mut Pixmap, t: Transform, opacity: f
             };
             let part = if halved(radius) { 2.0 } else { 1.0 };
             let grown = if still || brush.hard.get() { 0.0 } else { margin(radius) as f32 };
-            put(to, &done, (w, h), (pw / part, ph / part), grown, stretch, t, opacity, mask);
+            put(to, &done, (w, h), (pw / part, ph / part), grown, stretch, t, opacity, clip);
         }
         _ => {}
     }
@@ -380,7 +412,7 @@ fn whole(picture: &Pixmap) -> (f32, f32) {
 #[allow(clippy::too_many_arguments)]
 fn put(
     to: &mut Pixmap, picture: &Pixmap, (w, h): (f32, f32), (pw, ph): (f32, f32), grown: f32, stretch: CompositionStretch,
-    t: Transform, opacity: f32, mask: Option<&Mask>,
+    t: Transform, opacity: f32, clip: Option<&Clip>,
 ) {
     let (mut sx, mut sy) = (w / pw, h / ph);
     match stretch {
@@ -397,6 +429,11 @@ fn put(
     if t.sx == 1.0 && t.sy == 1.0 && t.kx == 0.0 && t.ky == 0.0 {
         (t.tx, t.ty) = (t.tx.round(), t.ty.round());
     }
+    let all = Rect::from_xywh(0.0, 0.0, picture.width() as f32, picture.height() as f32);
+    if unseen(all.and_then(|r| r.transform(t)), clip, to) {
+        return;
+    }
+    let mask = clip.map(|c| &c.mask);
     let paint = PixmapPaint { opacity, blend_mode: BlendMode::SourceOver, quality: FilterQuality::Bilinear };
     // Cropped pictures must not spill out of their box.
     let cropped = stretch == CompositionStretch::UniformToFill && (pw * sx > w + 0.5 || ph * sy > h + 0.5);
@@ -629,6 +666,58 @@ mod tests {
         let at = |x, y| to.pixel(x, y).unwrap().alpha();
         assert_eq!((at(0, 0), at(3, 3), at(59, 39), at(56, 36)), (0, 0, 0, 0));
         assert_eq!((at(6, 6), at(53, 33), at(59, 0), at(0, 39), at(30, 20)), (255, 255, 255, 255, 255));
+    }
+
+    /// Something like the island as it opens, with the settings in it. Run it with
+    /// `cargo test --release -p skylight-compose how_long -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "only measures"]
+    fn how_long_an_opening_card_takes() {
+        use crate::{Foundation::Numerics::{Vector2, Vector3}, UI::Color};
+        let c = crate::scene::Compositor::new().unwrap();
+        let white = |a| c.CreateColorBrushWithColor(Color { A: a, R: 255, G: 255, B: 255 }).unwrap();
+        let root = c.CreateContainerVisual().unwrap();
+        let island = c.CreateContainerVisual().unwrap();
+        let round = c.CreateRoundedRectangleGeometry().unwrap();
+        round.SetCornerRadius(Vector2 { x: 60.0, y: 60.0 }).unwrap();
+        island.SetClip(&c.CreateGeometricClipWithGeometry(&round).unwrap()).unwrap();
+        root.Children().unwrap().InsertAtTop(&island).unwrap();
+        let body = c.CreateSpriteVisual().unwrap();
+        body.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 }).unwrap();
+        body.SetBrush(&c.CreateColorBrushWithColor(Color { A: 255, R: 0, G: 0, B: 0 }).unwrap()).unwrap();
+        island.Children().unwrap().InsertAtTop(&body).unwrap();
+        for i in 0..12 {
+            // A line of text, cut to its box.
+            let line = c.CreateSpriteVisual().unwrap();
+            line.SetSize(Vector2 { x: 600.0, y: 40.0 }).unwrap();
+            line.SetOffset(Vector3 { x: 40.0, y: 30.0 + 52.0 * i as f32, z: 0.0 }).unwrap();
+            line.SetClip(&c.CreateInsetClipWithInsets(0.0, 0.0, 0.0, 0.0).unwrap()).unwrap();
+            let mut words = Pixmap::new(600, 40).unwrap();
+            words.fill(tiny_skia::Color::from_rgba8(200, 200, 200, 120));
+            let brush = c.CreateSurfaceBrush().unwrap();
+            brush.SetSurface(&crate::scene::CompositionDrawingSurface::new(words)).unwrap();
+            line.SetBrush(&brush).unwrap();
+            island.Children().unwrap().InsertAtTop(&line).unwrap();
+            let dot = c.CreateSpriteVisual().unwrap();
+            dot.SetSize(Vector2 { x: 60.0, y: 30.0 }).unwrap();
+            dot.SetOffset(Vector3 { x: 660.0, y: 34.0 + 52.0 * i as f32, z: 0.0 }).unwrap();
+            dot.SetBrush(&white(120)).unwrap();
+            island.Children().unwrap().InsertAtTop(&dot).unwrap();
+        }
+        let size = (952, 816);
+        let mut to = Pixmap::new(size.0, size.1).unwrap();
+        for (name, share) in [("closed", 0.06), ("half", 0.5), ("open", 1.0)] {
+            let from = Instant::now();
+            for i in 0..120 {
+                let size = Vector2 { x: 500.0 + 270.0 * share + (i % 7) as f32, y: 660.0 * share + (i % 5) as f32 };
+                island.SetSize(size).unwrap();
+                round.SetSize(size).unwrap();
+                island.SetOffset(Vector3 { x: (952.0 - size.x) / 2.0, y: 16.0, z: 0.0 }).unwrap();
+                to.fill(tiny_skia::Color::TRANSPARENT);
+                c.render(&root, &mut to);
+            }
+            println!("{name}: {:.2} ms", from.elapsed().as_secs_f32() * 1000.0 / 120.0);
+        }
     }
 
     fn check(soft: &Pixmap, inner: u32) {
